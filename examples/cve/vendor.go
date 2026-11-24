@@ -65,8 +65,12 @@ type vendor struct {
 //
 // PostgreSQL has its own CNA, which assigns a dozen or so a year for the
 // server, libpq and its tools, so its page shows them all as well. It comes
-// last, after the product pages, so a bucket without its feed yet gets the
-// vendor views rewritten.
+// after the product pages.
+//
+// curl has its own CNA too, covering the curl tool and libcurl, a dozen
+// or two a year, each rated in its advisory and often unscored, so its
+// page shows them all as well. It comes last, so a bucket without its
+// feed yet gets the vendor views rewritten.
 var vendors = []vendor{
 	{Name: "apple", Assigner: "apple", Title: "Apple"},
 	{Name: "android", Assigner: "google_android", Title: "Android", OSV: true},
@@ -79,6 +83,7 @@ var vendors = []vendor{
 	{Name: "sqlite", Product: sqliteProduct, Title: "SQLite"},
 	{Name: "nginx", Product: nginxProduct, Title: "nginx"},
 	{Name: "postgresql", Assigner: "PostgreSQL", Title: "PostgreSQL"},
+	{Name: "curl", Assigner: "curl", Title: "curl"},
 }
 
 // vendorsFor is the vendors whose views a record belongs in: the one

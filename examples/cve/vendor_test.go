@@ -231,7 +231,7 @@ func TestPageTitle(t *testing.T) {
 
 // The Linux kernel view shows just its HIGH and CRITICAL CVEs, reading past
 // the first batch of the index to find them; Microsoft's, Chrome's, Go's,
-// Apache's, OpenSSL's, SQLite's, nginx's and PostgreSQL's show them all.
+// Apache's, OpenSSL's, SQLite's, nginx's, PostgreSQL's and curl's show them all.
 func TestHighOnlyVendorView(t *testing.T) {
 	env := newTestEnv(t)
 	env.s.viewSize = 2
@@ -278,7 +278,9 @@ func TestHighOnlyVendorView(t *testing.T) {
 		`"metrics":`, `"affected":[{"vendor":"F5","product":"NGINX Open Source"}],"metrics":`, 1)
 	postgres := ch("CVE-2026-9001")
 	files["cves/2026/9xxx/CVE-2026-9001.json"] = assigned("PostgreSQL", fullRecord("CVE-2026-9001", "PUBLISHED", "PostgreSQL row security bypass in MERGE", "d", "[]", "2026-11-02T00:02:00Z"))
-	files["cves/deltaLog.json"] = deltaLog(delta{FetchTime: "2026-11-02T01:00:00.000Z", New: append(cs, ms1, ms2, chrome, golang, apache, openssl, sqlite, nginx, postgres)})
+	curl := ch("CVE-2026-9101")
+	files["cves/2026/9xxx/CVE-2026-9101.json"] = assigned("curl", fullRecord("CVE-2026-9101", "PUBLISHED", "libcurl cookie leak on cross-origin redirect", "d", "[]", "2026-11-02T00:01:00Z"))
+	files["cves/deltaLog.json"] = deltaLog(delta{FetchTime: "2026-11-02T01:00:00.000Z", New: append(cs, ms1, ms2, chrome, golang, apache, openssl, sqlite, nginx, postgres, curl)})
 	env.gh.commit(sha1, files)
 	env.sync(t)
 
@@ -338,10 +340,16 @@ func TestHighOnlyVendorView(t *testing.T) {
 	if page, _, _, _ := env.object(t, "view/postgresql.html"); !strings.Contains(page, "row security bypass in MERGE") {
 		t.Error("postgresql.html doesn't list PostgreSQL's CVE")
 	}
+	if got := entryIDs(env.feedAt(t, "view/curl.xml")); strings.Join(got, " ") != "CVE-2026-9101" {
+		t.Fatalf("curl.xml: %v", got)
+	}
+	if page, _, _, _ := env.object(t, "view/curl.html"); !strings.Contains(page, "cookie leak on cross-origin redirect") {
+		t.Error("curl.html doesn't list curl's CVE")
+	}
 	if index, _, _, _ := env.object(t, indexKey); !strings.Contains(index, `href="sqlite.html"`) || !strings.Contains(index, `href="nginx.html"`) {
 		t.Error("index.html doesn't link the product pages")
 	}
-	if index, _, _, _ := env.object(t, indexKey); !strings.Contains(index, `href="linux.html"`) || !strings.Contains(index, `href="microsoft.html"`) || !strings.Contains(index, `href="chrome.html"`) || !strings.Contains(index, `href="go.html"`) || !strings.Contains(index, `href="apache.html"`) || !strings.Contains(index, `href="openssl.html"`) || !strings.Contains(index, `href="postgresql.html"`) {
+	if index, _, _, _ := env.object(t, indexKey); !strings.Contains(index, `href="linux.html"`) || !strings.Contains(index, `href="microsoft.html"`) || !strings.Contains(index, `href="chrome.html"`) || !strings.Contains(index, `href="go.html"`) || !strings.Contains(index, `href="apache.html"`) || !strings.Contains(index, `href="openssl.html"`) || !strings.Contains(index, `href="postgresql.html"`) || !strings.Contains(index, `href="curl.html"`) {
 		t.Error("index.html doesn't link the new vendor pages")
 	}
 }

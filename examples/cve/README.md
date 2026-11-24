@@ -26,9 +26,9 @@ cve-sync                    github.com / raw.githubusercontent.com      featherd
   │   GET each CVE listed, newest first ──────────────────────────────────▶│ (read back for titles, severity)
   │ PUT mut/chart (CVEs published in the last 32 days) ───────────────────▶│
   │ PUT view/all.html, feed.xml, index.html, high.html, high.xml ─────────▶│
-  │ PUT mut/vendor/{apple,…,nginx,postgresql} (their records) ─────────────▶│
+  │ PUT mut/vendor/{apple,…,postgresql,curl} (their records) ─────────────▶│
   │ GET support.apple.com, source.android.com pages cited ──▶ PUT refs/… ──▶│
-  │ PUT view/{apple,…,nginx,postgresql}.html and .xml ────────────────────▶│
+  │ PUT view/{apple,…,postgresql,curl}.html and .xml ────────────────────▶│
   │ PUT view/kev.html, kev.xml (the newest KEV copy, records read back) ──▶│
   │ PUT mut/sync commit=C1 fetch_time=T1   If-Match: E ───────────────────▶│ ← commit point
 ```
@@ -54,13 +54,14 @@ cve bucket  →  data/cve.sqlite3
 ├── view/sqlite.html, view/sqlite.xml            those affecting SQLite
 ├── view/nginx.html, view/nginx.xml              those affecting nginx
 ├── view/postgresql.html, view/postgresql.xml    PostgreSQL's
+├── view/curl.html, view/curl.xml                curl's, the tool and libcurl
 ├── view/kev.html, view/kev.xml                  the CVEs added to CISA KEV most recently
 ├── refs/support.apple.com/en-us/122716.html     an Apple security note, raw HTML as served
 ├── refs/source.android.com/docs/security/bulletin/2026/2026-06-01.html
 ├── refs/osv/Android/ASB-A-351830787.json        an OSV Android entry, as served
 ├── refs/www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json
 ├── refs/github.com/cisagov/kev-data/known_exploited_vulnerabilities.json
-├── mut/vendor/apple, …/nginx, …/postgresql   each vendor's records, newest first
+├── mut/vendor/apple, …/postgresql, …/curl     each vendor's records, newest first
 ├── mut/chart                                    CVEs published in the last 32 days, for the charts
 ├── mut/osv/Android                              OSV's newest modified, ETag, and aliases
 ├── mut/kev                                      each KEV source's ETag or commit, and release
@@ -247,6 +248,11 @@ only that product, such as Chrome's, isn't listed.
 from Oracle's CNA, in its quarterly Critical Patch Updates, and have no
 view of their own.
 
+`view/curl.html` lists the CVEs from curl's own CNA (`curl`): the curl
+tool and libcurl, a dozen or two a year (90 in the 2026-11-02 snapshot),
+each rated in curl's own advisory and often without a CVSS score, so the
+view shows every one.
+
 - **An index per vendor.** `deltaLog.json` doesn't say who assigned a CVE,
   so `mut/vendor/<name>` lists each vendor's records, newest
   `dateUpdated` first, up to 2,000. It's updated as records are stored,
@@ -416,7 +422,7 @@ once. Every run then does `cve-sync -once`. The views are published at `:8000/cv
 CRITICAL, with `:8000/cve/high.xml`; also at `:8000/cve/high.html`),
 `:8000/cve/all.html` (with `:8000/cve/feed.xml`), `:8000/cve/apple.html`,
 `:8000/cve/android.html`, `:8000/cve/linux.html`,
-`:8000/cve/microsoft.html`, `:8000/cve/chrome.html`, `:8000/cve/go.html`, `:8000/cve/apache.html`, `:8000/cve/openssl.html`, `:8000/cve/sqlite.html`, `:8000/cve/nginx.html`, `:8000/cve/postgresql.html` and `:8000/cve/kev.html` (each with its `.xml`
+`:8000/cve/microsoft.html`, `:8000/cve/chrome.html`, `:8000/cve/go.html`, `:8000/cve/apache.html`, `:8000/cve/openssl.html`, `:8000/cve/sqlite.html`, `:8000/cve/nginx.html`, `:8000/cve/postgresql.html`, `:8000/cve/curl.html` and `:8000/cve/kev.html` (each with its `.xml`
 feed), and `mut/sync` at
 `:8000/cve/sync.txt`. The mirrored pages and KEV copies under `refs/` stay in the bucket;
 they're not published. Because the seed happens inside the first run, the
