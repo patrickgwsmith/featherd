@@ -626,13 +626,14 @@ summary { cursor: pointer; }
 summary h2 { display: inline; }
 details[open] summary { margin-bottom: 0.25rem; }
 nav { font-size: 0.9rem; align-self: start; position: sticky; top: 1rem; }
+nav ul { list-style: none; margin: 0; padding: 0; }
 nav a, nav strong { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.6rem; border-radius: 0.25rem; }
 nav span { flex: 1; }
 .spark { flex: none; width: 4rem; height: 1.25rem; color: #6b7280; }
 .spark polyline { fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linejoin: round; }
 .spark polygon { fill: currentColor; opacity: 0.2; }
 nav strong .spark { color: #111827; }
-nav strong { background: #e5e7eb; }
+nav strong { background: #e5e7eb; font-weight: normal; }
 .refs { font-size: 0.85rem; }
 .chart { margin: 1rem 0 1.25rem; }
 .chart figcaption { color: #666; font-size: 0.85rem; }
@@ -649,11 +650,14 @@ nav strong { background: #e5e7eb; }
 .legend li { color: inherit; }
 footer { color: #888; font-size: 0.8rem; margin-top: 1rem; }
 .feed svg { width: 0.75em; height: 0.75em; vertical-align: baseline; }
-@media (max-width: 42rem) { .layout { display: block; } nav { position: static; display: flex; flex-wrap: wrap; gap: 0.25rem; margin-bottom: 1.5rem; } }
+@view-transition { navigation: auto; }
+nav { view-transition-name: sidebar; }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+@media (max-width: 42rem) { .layout { display: block; } nav { position: static; margin-bottom: 1.5rem; } nav ul { display: flex; flex-wrap: wrap; gap: 0.25rem; } }
 @media (prefers-color-scheme: dark) { body { background: #111; color: #ddd; } a { color: #8ab4f8; } article { border-color: #333; } nav strong { background: #333; } nav strong .spark { color: #ddd; } .spark { color: #9ca3af; } .tag { background: #333; color: #ccc; } .chart .grid { stroke: #333; } .s-total { stroke: #ddd; color: #ddd; } .s-critical { stroke: #f87171; color: #f87171; } .s-kev { stroke: #a78bfa; color: #a78bfa; } }
 </style>
 <div class="layout">
-<nav aria-label="CVE lists">{{range .Nav}}{{if eq .Href $.Page}}<strong aria-current="page"><span>{{.Title}}</span>{{.Spark}}</strong>{{else}}<a href="{{.Href}}"><span>{{.Title}}</span>{{.Spark}}</a>{{end}}{{end}}</nav>
+<nav aria-label="CVE lists"><ul>{{range .Nav}}<li>{{if eq .Href $.Page}}<strong aria-current="page"><span>{{.Title}}</span>{{.Spark}}</strong>{{else}}<a href="{{.Href}}"><span>{{.Title}}</span>{{.Spark}}</a>{{end}}</li>{{end}}</ul></nav>
 <main>
 <h1>{{.Title}} <a class="feed" href="{{.Feed}}" title="Atom feed" aria-label="Atom feed"><svg viewBox="0 0 8 8" aria-hidden="true"><rect width="8" height="8" rx="1.5" fill="#f26522"/><circle cx="2" cy="6" r="1" fill="#fff"/><path d="M1 4a3 3 0 0 1 3 3h1a4 4 0 0 0-4-4z" fill="#fff"/><path d="M1 2a5 5 0 0 1 5 5h1a6 6 0 0 0-6-6z" fill="#fff"/></svg></a></h1>
 <p>The {{len .CVEs}} newest CVE records {{.About}} in <a href="{{.SourceURL}}">{{.Source}}</a>.</p>

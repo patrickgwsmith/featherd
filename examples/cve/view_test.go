@@ -233,7 +233,7 @@ func TestHighView(t *testing.T) {
 	if ct != "text/html; charset=utf-8" {
 		t.Errorf("index.html: %q", ct)
 	}
-	for _, want := range []string{`href="high.xml"`, `href="all.html"`, `<div class="layout">`, `<nav aria-label="CVE lists">`, `<main>`, `<strong aria-current="page"><span>HIGH and CRITICAL</span>`, `class="tag high">7.5 (CVSS 2.0)`, `class="tag critical">CRITICAL 9.3`, `<a class="feed" href="high.xml" title="Atom feed"`, `by cve-sync. · <a href="high.xml">Atom feed</a></footer>`} {
+	for _, want := range []string{`href="high.xml"`, `href="all.html"`, `<div class="layout">`, `<nav aria-label="CVE lists"><ul><li><strong aria-current="page"><span>HIGH and CRITICAL</span>`, `</li><li><a href="kev.html">`, `</li></ul></nav>`, `<main>`, `class="tag high">7.5 (CVSS 2.0)`, `class="tag critical">CRITICAL 9.3`, `<a class="feed" href="high.xml" title="Atom feed"`, `by cve-sync. · <a href="high.xml">Atom feed</a></footer>`, `@view-transition { navigation: auto; }`, `nav { view-transition-name: sidebar; }`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("index.html lacks %q", want)
 		}
