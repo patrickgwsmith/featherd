@@ -645,7 +645,7 @@ nav strong { background: #e5e7eb; font-weight: normal; }
 .chart .day:hover { fill: rgba(127, 127, 127, 0.12); }
 .legend { list-style: none; margin: 0.25rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; font-size: 0.85rem; }
 .legend .key { display: inline-block; width: 0.9em; height: 0.2em; margin-right: 0.35em; vertical-align: middle; background: currentColor; }
-.s-total { stroke: #222; color: #222; } .s-critical { stroke: #7f1d1d; color: #7f1d1d; } .s-high { stroke: #dc2626; color: #dc2626; }
+.s-critical { stroke: #7f1d1d; color: #7f1d1d; } .s-high { stroke: #dc2626; color: #dc2626; }
 .s-medium { stroke: #d97706; color: #d97706; } .s-low { stroke: #16a34a; color: #16a34a; } .s-unscored { stroke: #9ca3af; color: #9ca3af; } .s-kev { stroke: #6d28d9; color: #6d28d9; }
 .legend li { color: inherit; }
 footer { color: #888; font-size: 0.8rem; margin-top: 1rem; }
@@ -654,7 +654,7 @@ footer { color: #888; font-size: 0.8rem; margin-top: 1rem; }
 nav { view-transition-name: sidebar; }
 @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
 @media (max-width: 42rem) { .layout { display: block; } nav { position: static; margin-bottom: 1.5rem; } nav ul { display: flex; flex-wrap: wrap; gap: 0.25rem; } }
-@media (prefers-color-scheme: dark) { body { background: #111; color: #ddd; } a { color: #8ab4f8; } article { border-color: #333; } nav strong { background: #333; } nav strong .spark { color: #ddd; } .spark { color: #9ca3af; } .tag { background: #333; color: #ccc; } .chart .grid { stroke: #333; } .s-total { stroke: #ddd; color: #ddd; } .s-critical { stroke: #f87171; color: #f87171; } .s-kev { stroke: #a78bfa; color: #a78bfa; } }
+@media (prefers-color-scheme: dark) { body { background: #111; color: #ddd; } a { color: #8ab4f8; } article { border-color: #333; } nav strong { background: #333; } nav strong .spark { color: #ddd; } .spark { color: #9ca3af; } .tag { background: #333; color: #ccc; } .chart .grid { stroke: #333; } .s-critical { stroke: #f87171; color: #f87171; } .s-kev { stroke: #a78bfa; color: #a78bfa; } }
 </style>
 <div class="layout">
 <nav aria-label="CVE lists"><ul>{{range .Nav}}<li>{{if eq .Href $.Page}}<strong aria-current="page"><span>{{.Title}}</span>{{.Spark}}</strong>{{else}}<a href="{{.Href}}"><span>{{.Title}}</span>{{.Spark}}</a>{{end}}</li>{{end}}</ul></nav>

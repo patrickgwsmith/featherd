@@ -141,10 +141,11 @@ They're a projection, rewritten with plain `PUT`s on every sync:
 
 Every page has a line chart above its list: how many CVEs were published
 on each of the last 30 full days (UTC), one line per severity (CRITICAL,
-HIGH, MEDIUM, LOW, unscored) plus their total. Today is left out, as its
-count isn't complete. A vendor page counts its own CVEs, and the home page
-and the Linux page only HIGH and CRITICAL; a severity with no CVEs gets no
-line, and with only one line, there's no total. `kev.html`'s chart is of
+HIGH, MEDIUM, LOW, unscored). Today is left out, as its count isn't
+complete. A vendor page counts its own CVEs, and the home page and the
+Linux page only HIGH and CRITICAL; a severity with no CVEs gets no line.
+The total isn't drawn as a line, but with more than one line, the legend
+and the tooltips give it too. `kev.html`'s chart is of
 the CVEs added to the catalog each day, from its `dateAdded`.
 
 - **Inline SVG.** Each chart is drawn in Go when the page is written, so

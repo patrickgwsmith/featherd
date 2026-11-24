@@ -55,12 +55,15 @@ func TestChart(t *testing.T) {
 	all := page(t, env, allPageKey)
 	for _, want := range []string{
 		`<figcaption>CVEs published each day, 25 Oct to 23 Nov (UTC)</figcaption>`,
-		`<li><span class="key s-total"></span>total 2</li><li><span class="key s-critical"></span>CRITICAL 1</li><li><span class="key s-unscored"></span>unscored 1</li>`,
+		`<li>total 2</li><li><span class="key s-critical"></span>CRITICAL 1</li><li><span class="key s-unscored"></span>unscored 1</li>`,
 		`<title>Mon 23 Nov 2026: 1 total, 1 CRITICAL, 0 unscored</title>`,
 	} {
 		if !strings.Contains(all, want) {
 			t.Errorf("all.html lacks %q:\n%s", want, all)
 		}
+	}
+	if strings.Contains(all, `s-total`) {
+		t.Errorf("all.html draws the total:\n%s", all)
 	}
 	// One series, so no total.
 	home := page(t, env, indexKey)
@@ -69,7 +72,7 @@ func TestChart(t *testing.T) {
 	}
 	// Linux's page is HIGH and CRITICAL only, and its one CVE is unscored.
 	linux := page(t, env, "view/linux.html")
-	if !strings.Contains(linux, `<ul class="legend"><li><span class="key s-total"></span>total 0</li></ul>`) {
+	if !strings.Contains(linux, `<ul class="legend"><li>total 0</li></ul>`) {
 		t.Errorf("linux.html chart:\n%s", linux)
 	}
 	if apple := page(t, env, "view/apple.html"); !strings.Contains(apple, `Apple CVEs published each day`) || !strings.Contains(apple, `CRITICAL 1</li></ul>`) {
@@ -147,7 +150,8 @@ func TestChartHTMLEscapes(t *testing.T) {
 	if strings.Contains(h, "<b>") || !strings.Contains(h, "&lt;b&gt;") {
 		t.Fatalf("not escaped: %s", h)
 	}
-	if strings.Count(h, `<rect class="day"`) != chartDays || strings.Count(h, "<polyline") != 1 {
+	// No CVEs, so only the total, which isn't drawn.
+	if strings.Count(h, `<rect class="day"`) != chartDays || strings.Count(h, "<polyline") != 0 {
 		t.Fatalf("days or series: %s", h)
 	}
 }

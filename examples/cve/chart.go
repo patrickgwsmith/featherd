@@ -216,7 +216,7 @@ type chartData struct {
 }
 
 type chartSeries struct {
-	Key, Title string // Key picks its colour: a level, "total" or "kev"
+	Key, Title string // Key picks its colour: a level or "kev"; "total" isn't drawn
 	Counts     []int  // per day
 }
 
@@ -247,7 +247,8 @@ func dayIndex(days []time.Time, t time.Time) int {
 }
 
 // severityChart counts the entries keep picks by day and severity. Only the
-// levels with any CVEs are drawn, and with more than one, their total too.
+// levels with any CVEs are drawn. With more than one, or none, their total
+// is given in the legend and tooltips, but not drawn as a line.
 func severityChart(caption string, es []chartEntry, now time.Time, keep func(chartEntry) bool) *chartData {
 	days := chartDaysTo(now)
 	counts := map[string][]int{}
@@ -331,9 +332,13 @@ func niceStep(peak int) int {
 // text so it's searchable.
 func (c *chartData) HTML() template.HTML {
 	esc := template.HTMLEscapeString
+	// The total isn't drawn, only given in the legend and tooltips, so the
+	// scale fits the lines that are.
 	peak := 0
 	for _, s := range c.Series {
-		peak = max(peak, slices.Max(s.Counts))
+		if s.Key != "total" {
+			peak = max(peak, slices.Max(s.Counts))
+		}
 	}
 	step := niceStep(max(peak, 1))
 	top := step * ((max(peak, 1) + step - 1) / step)
@@ -357,8 +362,10 @@ func (c *chartData) HTML() template.HTML {
 	for i := len(c.Days) - 1; i >= 0; i -= chartLabelEvery {
 		fmt.Fprintf(&b, `<text class="axis" x="%.1f" y="%g" text-anchor="middle">%s</text>`, x(i), chartH-6, c.Days[i].Format(chartDayFormat))
 	}
-	// The total first, so the severities are drawn over it.
 	for _, s := range c.Series {
+		if s.Key == "total" {
+			continue
+		}
 		var pts []string
 		for i, n := range s.Counts {
 			pts = append(pts, fmt.Sprintf("%.1f,%.1f", x(i), y(n)))
@@ -375,6 +382,10 @@ func (c *chartData) HTML() template.HTML {
 	}
 	b.WriteString(`</svg><ul class="legend">`)
 	for _, s := range c.Series {
+		if s.Key == "total" { // no line, so no colour key
+			fmt.Fprintf(&b, `<li>%s %d</li>`, esc(s.Title), s.Sum())
+			continue
+		}
 		fmt.Fprintf(&b, `<li><span class="key s-%s"></span>%s %d</li>`, s.Key, esc(s.Title), s.Sum())
 	}
 	b.WriteString(`</ul></figure>`)
