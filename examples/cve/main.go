@@ -37,9 +37,9 @@ func run(args []string, getenv func(string) string) error {
 	interval := fs.Duration("interval", 15*time.Minute, "time between syncs")
 	parallel := fs.Int("parallel", 8, "records fetched at once")
 	seedZip := fs.String("seed", "", "store every record in a midnight zip `file`, then exit")
-	viewSize := fs.Int("view", 500, "CVEs in each view")
+	viewSize := fs.Int("view", 2000, "CVEs in each view")
 	fs.Usage = func() {
-		fmt.Fprintf(fs.Output(), `usage: cve-sync [-once] [-interval 15m] [-parallel 8] [-view 500]
+		fmt.Fprintf(fs.Output(), `usage: cve-sync [-once] [-interval 15m] [-parallel 8] [-view 2000]
        cve-sync -seed FILE [-parallel 8]
 
 -seed stores every record in one of cvelistV5's daily
@@ -157,6 +157,6 @@ func newSyncer(getenv func(string) string, parallel int) (*syncer, error) {
 		now:      time.Now,
 		log:      log.New(os.Stderr, "cve-sync: ", log.LstdFlags),
 		parallel: parallel,
-		viewSize: 500,
+		viewSize: 2000,
 	}, nil
 }

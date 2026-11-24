@@ -90,8 +90,9 @@ synced_at=2026-11-02T04:18:49Z
 
 ## The views
 
-Each sync also writes two views, each a page and an Atom feed of `-view`
-(default 500, enough to search a page with the browser's Find) CVEs:
+Each sync also writes two views, each a page of `-view` (default 2,000,
+enough to search a page with the browser's Find) CVEs and an Atom feed of
+the newest 500 of them:
 
 The static HTML pages share a sidebar of list links beside the CVE records.
 On narrow screens, the links wrap above the records.
@@ -203,7 +204,7 @@ about three quarters of them HIGH or CRITICAL, so its view shows them all.
 
 `view/chrome.html` does the same for Chrome's CNA (`Chrome`), also
 without mirrored pages and showing every CVE. It assigns a few hundred a
-year, so 500 reach back well over a year. Chrome's own severity is in
+year, so 2,000 reach back years. Chrome's own severity is in
 each description ("Chromium security severity: High"); the CVSS level
 shown, when there is one, is usually CISA's ADP's.
 
@@ -211,7 +212,7 @@ shown, when there is one, is usually CISA's ADP's.
 the standard library, `golang.org/x` modules and the toolchain (not
 third-party modules, which GitHub's CNA mostly covers). It assigns a few
 dozen a year, mostly without a CVSS score, so the view shows every one and
-500 reach back years.
+2,000 reach back many years.
 
 `view/apache.html` does the same for the Apache Software Foundation's CNA
 (`apache`), which covers all of its projects: httpd, Tomcat, Struts,
@@ -223,7 +224,7 @@ hundred a year, often rated only in the description ("important",
 covers the OpenSSL library and tools only (BoringSSL's rare CVEs come
 from Google's CNA). It assigns a dozen or so a year, each rated Low,
 Moderate or High in its advisory and often without a CVSS score, so the
-view shows every one and 500 reach back many years.
+view shows every one and reaches back to its first.
 
 `view/sqlite.html` and `view/nginx.html` are products rather than CNAs:
 SQLite has none (MITRE assigns its CVEs among thousands of others) and

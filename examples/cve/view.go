@@ -30,9 +30,14 @@ const (
 )
 
 // highWindow bounds how far back in deltaLog.json the high view looks:
-// all of its 30 days, as a full high view of 500 CVEs can need more than
-// a week of entries.
+// all of its 30 days, as a full high view of 2,000 CVEs can need more
+// than a week of entries.
 const highWindow = 30 * 24 * time.Hour
+
+// feedMax bounds each Atom feed. The pages list up to viewSize CVEs, for
+// the browser's Find, but a feed reader polls and only needs the newest,
+// and 2,000 entries with long summaries would make a feed of megabytes.
+const feedMax = 500
 
 // viewBatch is how many records are read back at once while scanning.
 const viewBatch = 64
@@ -495,10 +500,11 @@ func (p viewPage) atom() ([]byte, error) {
 		Generator string   `xml:"generator"`
 		Entries   []entry  `xml:"entry"`
 	}
+	cves := p.CVEs[:min(len(p.CVEs), feedMax)]
 	f := feed{
 		ID:       p.FeedID,
 		Title:    p.Title,
-		Subtitle: fmt.Sprintf("The %d newest CVE records %s in %s, as of cvelistV5 commit %s", len(p.CVEs), p.About, p.Source, short(p.Commit)),
+		Subtitle: fmt.Sprintf("The %d newest CVE records %s in %s, as of cvelistV5 commit %s", len(cves), p.About, p.Source, short(p.Commit)),
 		Updated:  p.Generated.Format(time.RFC3339),
 		Author:   person{"CVE Program"},
 		// Relative, as the feed is published next to the page wherever
@@ -510,10 +516,10 @@ func (p viewPage) atom() ([]byte, error) {
 		},
 		Generator: "featherd cve-sync",
 	}
-	if len(p.CVEs) > 0 && !p.CVEs[0].Updated.IsZero() {
-		f.Updated = p.CVEs[0].Updated.UTC().Format(time.RFC3339)
+	if len(cves) > 0 && !cves[0].Updated.IsZero() {
+		f.Updated = cves[0].Updated.UTC().Format(time.RFC3339)
 	}
-	for _, v := range p.CVEs {
+	for _, v := range cves {
 		id := v.Link()
 		if v.KEV != nil {
 			// Its own entry, apart from the record's in the other feeds.

@@ -44,7 +44,7 @@ type vendor struct {
 //
 // The Linux kernel CNA assigns about 25 CVEs a day and scores only about
 // 40% of them, all HIGH or CRITICAL, so its page shows just those; the
-// unscored rest would fill 500 entries in three weeks. Microsoft scores
+// unscored rest would crowd them out. Microsoft scores
 // every CVE and publishes in monthly batches, three quarters of them
 // HIGH or CRITICAL, so its page shows them all. Chrome's CNA assigns a few
 // hundred a year, each with its own severity in the description, and
