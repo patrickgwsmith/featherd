@@ -267,20 +267,9 @@ type kevInfo struct {
 // back from the bucket for severity. It does nothing until a copy is
 // stored.
 func (s *syncer) writeKEVView(ctx context.Context, commit string) error {
-	resp, err := s.s3.get(ctx, kevStateKey)
-	if err != nil || resp.status != http.StatusOK {
+	cat, err := s.loadKEV(ctx)
+	if err != nil || cat == nil {
 		return err
-	}
-	key, _ := decodeKEVState(resp.body).newest()
-	if key == "" {
-		return nil
-	}
-	if resp, err = s.s3.get(ctx, key); err != nil || resp.status != http.StatusOK {
-		return err
-	}
-	cat, _, err := parseKEV(resp.body)
-	if err != nil {
-		return fmt.Errorf("%s: %w", key, err)
 	}
 	var entries []kevEntry
 	for _, e := range cat.Vulnerabilities {
@@ -333,8 +322,12 @@ func (s *syncer) writeKEVView(ctx context.Context, commit string) error {
 		c.Refs = kevRefs(e.Notes)
 	}
 	generated := s.now().UTC()
+	nav, err := s.sidebar(ctx, generated, cat)
+	if err != nil {
+		return err
+	}
 	page := viewPage{
-		Commit: commit, Generated: generated, CVEs: cves,
+		Commit: commit, Generated: generated, CVEs: cves, Nav: nav,
 		Chart:  kevChart(cat.Vulnerabilities, generated),
 		Title:  "Known exploited CVEs",
 		About:  "most recently added to CISA's Known Exploited Vulnerabilities catalog " + cat.CatalogVersion,
@@ -343,6 +336,27 @@ func (s *syncer) writeKEVView(ctx context.Context, commit string) error {
 		Page:   "kev.html", Feed: "kev.xml",
 	}
 	return s.putView(ctx, page, kevFeedKey, kevPageKey)
+}
+
+// loadKEV reads the newest copy of the catalog stored, or nil if there's
+// none yet.
+func (s *syncer) loadKEV(ctx context.Context) (*kevCatalog, error) {
+	resp, err := s.s3.get(ctx, kevStateKey)
+	if err != nil || resp.status != http.StatusOK {
+		return nil, err
+	}
+	key, _ := decodeKEVState(resp.body).newest()
+	if key == "" {
+		return nil, nil
+	}
+	if resp, err = s.s3.get(ctx, key); err != nil || resp.status != http.StatusOK {
+		return nil, err
+	}
+	cat, _, err := parseKEV(resp.body)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", key, err)
+	}
+	return &cat, nil
 }
 
 // kevRefs is the links in an entry's notes, which are separated by " ; "

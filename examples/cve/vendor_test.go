@@ -71,7 +71,7 @@ func TestVendorViews(t *testing.T) {
 		t.Fatalf("apple.xml: %v", got)
 	}
 	page, _, _, _ := env.object(t, "view/apple.html")
-	for _, want := range []string{`<a href="https://support.apple.com/en-us/122716">About the security content of macOS Sequoia 15.5</a>`, `<strong aria-current="page">Apple</strong>`, `href="android.html"`} {
+	for _, want := range []string{`<a href="https://support.apple.com/en-us/122716">About the security content of macOS Sequoia 15.5</a>`, `<strong aria-current="page"><span>Apple</span>`, `href="android.html"`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("apple.html lacks %q", want)
 		}

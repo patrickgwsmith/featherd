@@ -233,7 +233,7 @@ func TestHighView(t *testing.T) {
 	if ct != "text/html; charset=utf-8" {
 		t.Errorf("index.html: %q", ct)
 	}
-	for _, want := range []string{`href="high.xml"`, `href="all.html"`, `<div class="layout">`, `<nav aria-label="CVE lists">`, `<main>`, `<strong aria-current="page">HIGH and CRITICAL</strong>`, `class="tag high">7.5 (CVSS 2.0)`, `class="tag critical">CRITICAL 9.3`} {
+	for _, want := range []string{`href="high.xml"`, `href="all.html"`, `<div class="layout">`, `<nav aria-label="CVE lists">`, `<main>`, `<strong aria-current="page"><span>HIGH and CRITICAL</span>`, `class="tag high">7.5 (CVSS 2.0)`, `class="tag critical">CRITICAL 9.3`, `<a class="feed" href="high.xml" title="Atom feed"`, `by cve-sync. · <a href="high.xml">Atom feed</a></footer>`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("index.html lacks %q", want)
 		}
@@ -245,7 +245,7 @@ func TestHighView(t *testing.T) {
 	if old, _, _, _ := env.object(t, highPageKey); old != page {
 		t.Error("high.html isn't a copy of index.html")
 	}
-	if all, _, _, _ := env.object(t, allPageKey); !strings.Contains(all, `href="./"`) || !strings.Contains(all, `<strong aria-current="page">All</strong>`) || !strings.Contains(all, "CVE-2026-0001") {
+	if all, _, _, _ := env.object(t, allPageKey); !strings.Contains(all, `href="./"`) || !strings.Contains(all, `<strong aria-current="page"><span>All</span>`) || !strings.Contains(all, "CVE-2026-0001") {
 		t.Error("all.html doesn't link the home page or list every CVE")
 	}
 

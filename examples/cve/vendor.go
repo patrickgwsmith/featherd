@@ -683,6 +683,10 @@ func (s *syncer) writeVendorViews(ctx context.Context, commit string, changed ma
 		return err
 	}
 	generated := s.now().UTC()
+	nav, err := s.sidebar(ctx, generated, nil)
+	if err != nil {
+		return err
+	}
 	for _, vv := range views {
 		for i := range vv.cves {
 			c := &vv.cves[i]
@@ -707,14 +711,13 @@ func (s *syncer) writeVendorViews(ctx context.Context, commit string, changed ma
 			Commit: commit, Generated: generated, CVEs: vv.cves,
 			Title: title, About: about,
 			FeedID: "https://github.com/CVEProject/cvelistV5#" + vv.v.Name,
-			Page:   vv.v.Name + ".html", Feed: vv.v.Name + ".xml",
+			Page:   vv.v.Name + ".html", Feed: vv.v.Name + ".xml", Nav: nav,
 		}
-		caption, keep := vv.v.Title+" CVEs published each day", onPage(vv.v.Name)
+		caption := vv.v.Title + " CVEs published each day"
 		if vv.v.HighOnly {
 			caption = vv.v.Title + " HIGH and CRITICAL CVEs published each day"
-			keep = func(e chartEntry) bool { return e.high() && onPage(vv.v.Name)(e) }
 		}
-		page.Chart = severityChart(caption, chart, generated, keep)
+		page.Chart = severityChart(caption, chart, generated, vv.v.charted())
 		if err := s.putView(ctx, page, vv.v.feedKey(), vv.v.pageKey()); err != nil {
 			return err
 		}

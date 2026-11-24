@@ -209,15 +209,19 @@ func (s *syncer) writeView(ctx context.Context, commit string) error {
 		return err
 	}
 	generated := s.now().UTC()
+	nav, err := s.sidebar(ctx, generated, nil)
+	if err != nil {
+		return err
+	}
 	all := viewPage{
-		Commit: commit, Generated: generated, CVEs: v.all,
+		Commit: commit, Generated: generated, CVEs: v.all, Nav: nav,
 		Title: "New and updated CVEs", About: "new or updated",
 		FeedID: "https://github.com/CVEProject/cvelistV5",
 		Page:   "all.html", Feed: "feed.xml",
-		Chart: severityChart("CVEs published each day", chart, generated, func(chartEntry) bool { return true }),
+		Chart: severityChart("CVEs published each day", chart, generated, allCVEs),
 	}
 	high := viewPage{
-		Commit: commit, Generated: generated, CVEs: v.high,
+		Commit: commit, Generated: generated, CVEs: v.high, Nav: nav,
 		Title: "New and updated HIGH and CRITICAL CVEs", About: "rated HIGH or CRITICAL and new or updated",
 		FeedID: "https://github.com/CVEProject/cvelistV5#high",
 		Page:   "./", Feed: "high.xml",
@@ -233,7 +237,9 @@ func (s *syncer) writeView(ctx context.Context, commit string) error {
 // putView writes a view's page, to each of pageKeys, and then its feed.
 func (s *syncer) putView(ctx context.Context, page viewPage, feedKey string, pageKeys ...string) error {
 	sortByUpdated(page.CVEs)
-	page.Nav = viewNav
+	if page.Nav == nil {
+		page.Nav = viewNav
+	}
 	if page.Source == "" {
 		page.Source, page.SourceURL = "cvelistV5", "https://github.com/CVEProject/cvelistV5"
 	}
@@ -254,16 +260,19 @@ func (s *syncer) putView(ctx context.Context, page viewPage, feedKey string, pag
 	return err
 }
 
-// viewNav links every view from each page.
+// viewNav links every view from each page, in the sidebar, with All last.
 var viewNav = func() []navLink {
-	nav := []navLink{{"./", "HIGH and CRITICAL"}, {"all.html", "All"}, {"kev.html", "Known exploited"}}
+	nav := []navLink{{Href: "./", Title: "HIGH and CRITICAL"}, {Href: "kev.html", Title: "Known exploited"}}
 	for _, v := range vendors {
-		nav = append(nav, navLink{v.Name + ".html", v.Title})
+		nav = append(nav, navLink{Href: v.Name + ".html", Title: v.Title})
 	}
-	return nav
+	return append(nav, navLink{Href: "all.html", Title: "All"})
 }()
 
-type navLink struct{ Href, Title string }
+type navLink struct {
+	Href, Title string
+	Spark       template.HTML // the list's sparkline, if drawn
+}
 
 func sortByUpdated(cves []viewCVE) {
 	sort.SliceStable(cves, func(i, j int) bool {
@@ -597,7 +606,7 @@ var indexTemplate = template.Must(template.New("index").Funcs(template.FuncMap{
 <link rel="alternate" type="application/atom+xml" title="{{.Title}}" href="{{.Feed}}">
 <style>
 body { font: 16px/1.5 system-ui, sans-serif; max-width: 70rem; margin: 2rem auto; padding: 0 1rem; color: #222; }
-.layout { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 2rem; }
+.layout { display: grid; grid-template-columns: 14rem minmax(0, 1fr); gap: 2rem; }
 main { min-width: 0; }
 article { border-bottom: 1px solid #ddd; padding: 0.75rem 0; }
 h2 { font-size: 1.05rem; margin: 0; }
@@ -617,7 +626,12 @@ summary { cursor: pointer; }
 summary h2 { display: inline; }
 details[open] summary { margin-bottom: 0.25rem; }
 nav { font-size: 0.9rem; align-self: start; position: sticky; top: 1rem; }
-nav a, nav strong { display: block; padding: 0.35rem 0.6rem; border-radius: 0.25rem; }
+nav a, nav strong { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.6rem; border-radius: 0.25rem; }
+nav span { flex: 1; }
+.spark { flex: none; width: 4rem; height: 1.25rem; color: #6b7280; }
+.spark polyline { fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linejoin: round; }
+.spark polygon { fill: currentColor; opacity: 0.2; }
+nav strong .spark { color: #111827; }
 nav strong { background: #e5e7eb; }
 .refs { font-size: 0.85rem; }
 .chart { margin: 1rem 0 1.25rem; }
@@ -634,14 +648,15 @@ nav strong { background: #e5e7eb; }
 .s-medium { stroke: #d97706; color: #d97706; } .s-low { stroke: #16a34a; color: #16a34a; } .s-unscored { stroke: #9ca3af; color: #9ca3af; } .s-kev { stroke: #6d28d9; color: #6d28d9; }
 .legend li { color: inherit; }
 footer { color: #888; font-size: 0.8rem; margin-top: 1rem; }
+.feed svg { width: 0.75em; height: 0.75em; vertical-align: baseline; }
 @media (max-width: 42rem) { .layout { display: block; } nav { position: static; display: flex; flex-wrap: wrap; gap: 0.25rem; margin-bottom: 1.5rem; } }
-@media (prefers-color-scheme: dark) { body { background: #111; color: #ddd; } a { color: #8ab4f8; } article { border-color: #333; } nav strong { background: #333; } .tag { background: #333; color: #ccc; } .chart .grid { stroke: #333; } .s-total { stroke: #ddd; color: #ddd; } .s-critical { stroke: #f87171; color: #f87171; } .s-kev { stroke: #a78bfa; color: #a78bfa; } }
+@media (prefers-color-scheme: dark) { body { background: #111; color: #ddd; } a { color: #8ab4f8; } article { border-color: #333; } nav strong { background: #333; } nav strong .spark { color: #ddd; } .spark { color: #9ca3af; } .tag { background: #333; color: #ccc; } .chart .grid { stroke: #333; } .s-total { stroke: #ddd; color: #ddd; } .s-critical { stroke: #f87171; color: #f87171; } .s-kev { stroke: #a78bfa; color: #a78bfa; } }
 </style>
 <div class="layout">
-<nav aria-label="CVE lists">{{range .Nav}}{{if eq .Href $.Page}}<strong aria-current="page">{{.Title}}</strong>{{else}}<a href="{{.Href}}">{{.Title}}</a>{{end}}{{end}}</nav>
+<nav aria-label="CVE lists">{{range .Nav}}{{if eq .Href $.Page}}<strong aria-current="page"><span>{{.Title}}</span>{{.Spark}}</strong>{{else}}<a href="{{.Href}}"><span>{{.Title}}</span>{{.Spark}}</a>{{end}}{{end}}</nav>
 <main>
-<h1>{{.Title}}</h1>
-<p>The {{len .CVEs}} newest CVE records {{.About}} in <a href="{{.SourceURL}}">{{.Source}}</a>. Also as an <a href="{{.Feed}}">Atom feed</a>.</p>
+<h1>{{.Title}} <a class="feed" href="{{.Feed}}" title="Atom feed" aria-label="Atom feed"><svg viewBox="0 0 8 8" aria-hidden="true"><rect width="8" height="8" rx="1.5" fill="#f26522"/><circle cx="2" cy="6" r="1" fill="#fff"/><path d="M1 4a3 3 0 0 1 3 3h1a4 4 0 0 0-4-4z" fill="#fff"/><path d="M1 2a5 5 0 0 1 5 5h1a6 6 0 0 0-6-6z" fill="#fff"/></svg></a></h1>
+<p>The {{len .CVEs}} newest CVE records {{.About}} in <a href="{{.SourceURL}}">{{.Source}}</a>.</p>
 {{with .Chart}}{{.HTML}}
 {{end}}{{range .CVEs}}<article>
 <details><summary><h2><span class="id">{{.ID}}</span> {{.Title}}</h2>
@@ -657,7 +672,7 @@ footer { color: #888; font-size: 0.8rem; margin-top: 1rem; }
 </details>
 </article>
 {{else}}<p>No CVEs yet.</p>
-{{end}}<footer>Built {{date .Generated}} from cvelistV5 at <span class="id">{{short .Commit}}</span> by cve-sync.</footer>
+{{end}}<footer>Built {{date .Generated}} from cvelistV5 at <span class="id">{{short .Commit}}</span> by cve-sync. · <a href="{{.Feed}}">Atom feed</a></footer>
 </main>
 </div>
 </html>

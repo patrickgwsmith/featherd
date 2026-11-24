@@ -151,6 +151,14 @@ the CVEs added to the catalog each day, from its `dateAdded`.
   the pages stay static HTML, with no script. Hovering over a day shows its
   counts, and the legend gives each line's 30-day total as text, so Find
   sees it. Light and dark styles follow the tags' colours.
+- **Sidebar sparklines.** Each link in the sidebar has a sparkline of its
+  page's chart total over the same 30 days, and every sparkline is drawn
+  to one scale, the busiest list's peak day, so the lists' volumes can be
+  compared: All fills its box, and a quiet page like Go stays near the
+  bottom. Hovering shows the 30-day total and peak. A page's sidebar is
+  drawn when the page is written, so on a run that rewrites only the
+  `kev.html` page, the others' Known exploited sparkline catches up at the
+  next sync with new CVEs.
 - **Its own index.** The pages list the newest *new or updated* CVEs, which
   for `all.html` is about a day's worth, so the charts aren't counted from
   them. `mut/chart` has one line per CVE published in the last 32 days:

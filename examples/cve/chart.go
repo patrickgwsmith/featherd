@@ -380,3 +380,90 @@ func (c *chartData) HTML() template.HTML {
 	b.WriteString(`</ul></figure>`)
 	return template.HTML(b.String())
 }
+
+func allCVEs(chartEntry) bool { return true }
+
+// charted picks the entries a vendor's chart counts: those on its page,
+// and for a HighOnly one, only the HIGH and CRITICAL ones it lists.
+func (v vendor) charted() func(chartEntry) bool {
+	on := onPage(v.Name)
+	if v.HighOnly {
+		return func(e chartEntry) bool { return e.high() && on(e) }
+	}
+	return on
+}
+
+// dayTotals is the chart's count for each day, over all its series.
+func (c *chartData) dayTotals() []int {
+	totals := make([]int, len(c.Days))
+	for _, s := range c.Series {
+		if s.Key == "total" {
+			continue
+		}
+		for i, n := range s.Counts {
+			totals[i] += n
+		}
+	}
+	return totals
+}
+
+// The sparklines' geometry, in their own units.
+const sparkW, sparkH = 56.0, 16.0
+
+// sidebar is viewNav with a sparkline for each list: the daily totals of
+// its page's chart, all drawn to the same scale, so the lists' volumes
+// can be compared. The kev list has none until a catalog is stored; cat
+// is the catalog if the caller has read it already.
+func (s *syncer) sidebar(ctx context.Context, now time.Time, cat *kevCatalog) ([]navLink, error) {
+	chart, err := s.loadChart(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if cat == nil {
+		if cat, err = s.loadKEV(ctx); err != nil {
+			return nil, err
+		}
+	}
+	return sidebarNav(chart, cat, now), nil
+}
+
+func sidebarNav(chart []chartEntry, cat *kevCatalog, now time.Time) []navLink {
+	counts := map[string][]int{
+		"./":       severityChart("", chart, now, chartEntry.high).dayTotals(),
+		"all.html": severityChart("", chart, now, allCVEs).dayTotals(),
+	}
+	if cat != nil {
+		counts["kev.html"] = kevChart(cat.Vulnerabilities, now).dayTotals()
+	}
+	for _, v := range vendors {
+		counts[v.Name+".html"] = severityChart("", chart, now, v.charted()).dayTotals()
+	}
+	peak := 1
+	for _, c := range counts {
+		peak = max(peak, slices.Max(c))
+	}
+	days := chartDaysTo(now)
+	nav := slices.Clone(viewNav)
+	for i := range nav {
+		if c, ok := counts[nav[i].Href]; ok {
+			nav[i].Spark = sparkline(c, peak, days)
+		}
+	}
+	return nav
+}
+
+// sparkline draws counts as a line from 0 to peak, shaded beneath, with a
+// tooltip giving their total.
+func sparkline(counts []int, peak int, days []time.Time) template.HTML {
+	var pts []string
+	step := sparkW / float64(max(len(counts)-1, 1))
+	total := 0
+	for i, n := range counts {
+		total += n
+		pts = append(pts, fmt.Sprintf("%.1f,%.1f", float64(i)*step, sparkH-1-float64(n)/float64(peak)*(sparkH-2)))
+	}
+	return template.HTML(fmt.Sprintf(
+		`<svg class="spark" viewBox="0 0 %g %g" preserveAspectRatio="none" aria-hidden="true"><title>%d CVEs, %s to %s; peak %d a day</title><polygon points="0,%g %s %g,%g"/><polyline points="%s" vector-effect="non-scaling-stroke"/></svg>`,
+		sparkW, sparkH, total, days[0].Format(chartDayFormat), days[len(days)-1].Format(chartDayFormat),
+		slices.Max(counts), sparkH-1, strings.Join(pts, " "), sparkW, sparkH-1, strings.Join(pts, " ")))
+}

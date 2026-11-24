@@ -151,3 +151,33 @@ func TestChartHTMLEscapes(t *testing.T) {
 		t.Fatalf("days or series: %s", h)
 	}
 }
+
+// The sidebar's sparklines are drawn to one scale: the busiest list's peak
+// day reaches the top of every sparkline, and a quieter list's doesn't.
+func TestSidebarScale(t *testing.T) {
+	now := time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
+	day := time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)
+	var es []chartEntry
+	for i := range 4 {
+		es = append(es, chartEntry{Published: day, ID: fmt.Sprintf("CVE-2026-%04d", i), Level: "medium"})
+	}
+	es = append(es, chartEntry{Published: day, ID: "CVE-2026-0100", Level: "critical", Pages: []string{"apple"}})
+	nav := sidebarNav(es, nil, now)
+	spark := map[string]string{}
+	for _, n := range nav {
+		spark[n.Href] = string(n.Spark)
+	}
+	// All peaks at 5, so its last point is at the top (y 1); Apple's 1 is
+	// a fifth of the way up, and Go's 0 at the bottom (y 15).
+	for href, want := range map[string]string{"all.html": "56.0,1.0\"", "apple.html": "56.0,12.2\"", "go.html": "56.0,15.0\"", "./": "56.0,12.2\""} {
+		if !strings.Contains(spark[href], want) {
+			t.Errorf("%s sparkline lacks %s: %s", href, want, spark[href])
+		}
+	}
+	if !strings.Contains(spark["all.html"], "<title>5 CVEs") {
+		t.Errorf("all.html sparkline's title: %s", spark["all.html"])
+	}
+	if spark["kev.html"] != "" {
+		t.Error("kev.html has a sparkline before any catalog is stored")
+	}
+}
