@@ -257,14 +257,17 @@ func TestRefresh(t *testing.T) {
 		}
 		last = i
 	}
-	if !strings.Contains(page, "<p>About iPhone 18 rumor.</p>") {
-		t.Fatalf("snippet not plain text:\n%s", page)
+	if !strings.Contains(page, "<summary><h2>iPhone 18 rumor</h2></summary>") {
+		t.Fatalf("summary isn't just the title:\n%s", page)
+	}
+	if !strings.Contains(page, "<p>About iPhone 18 rumor.</p>\n</details>") {
+		t.Fatalf("full text not plain text inside the details:\n%s", page)
 	}
 	if strings.Contains(page, "<script>") || strings.Contains(page, "javascript:") {
 		t.Fatalf("view isn't escaped:\n%s", page)
 	}
-	if !strings.Contains(page, `<a href="https://example.com/something">Linked: Something</a>`) {
-		t.Fatalf("title doesn't link to the alternate link:\n%s", page)
+	if !strings.Contains(page, `<a href="https://example.com/something">example.com</a>`) {
+		t.Fatalf("alternate link not shown by its host:\n%s", page)
 	}
 	if !strings.Contains(page, `<a href="`+env.base+`/linked/2026/10/25/something">permalink</a>`) {
 		t.Fatalf("related link not resolved and shown as permalink:\n%s", page)
@@ -428,5 +431,26 @@ func TestAWSEscape(t *testing.T) {
 	}
 	if got := awsEscape("a b/c~", true); got != "a%20b/c~" {
 		t.Fatalf("escaped key = %s", got)
+	}
+}
+
+func TestParagraphs(t *testing.T) {
+	long := strings.Repeat("word ", 200)
+	for _, tc := range []struct {
+		in   string
+		want []string
+	}{
+		{"plain text", []string{"plain text"}},
+		{"<p>One <b>bold</b>.</p><p>Two<br>Three</p>", []string{"One bold.", "Two", "Three"}},
+		{"<ul><li>a</li><li>b &amp; c</li></ul>", []string{"a", "b & c"}},
+		{"<p>x<script>alert(1)</script>y</p><style>p{}</style>", []string{"xy"}},
+		{"<td>a</td><td>b</td>", []string{"a b"}},
+		{"<p>" + long + "</p>", []string{strings.TrimSpace(long)}},
+		{"<p> </p>", nil},
+	} {
+		got := paragraphs(tc.in)
+		if strings.Join(got, "|") != strings.Join(tc.want, "|") || len(got) != len(tc.want) {
+			t.Errorf("paragraphs(%.40q) = %q, want %q", tc.in, got, tc.want)
+		}
 	}
 }

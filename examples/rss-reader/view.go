@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"net/url"
+	"strings"
 	"sync"
 	"time"
 )
@@ -58,8 +60,9 @@ type viewPage struct {
 }
 
 type viewPost struct {
-	Title, Link, Related, Source, Snippet string
-	Date                                  time.Time
+	Title, Link, Related, Source string
+	Body                         []string // the full text, as paragraphs
+	Date                         time.Time
 }
 
 func newViewPost(e entry) viewPost {
@@ -71,21 +74,24 @@ func newViewPost(e entry) viewPost {
 		p.Source = e.Source.ID
 	}
 	p.Date, _ = time.Parse(time.RFC3339, firstNonEmpty(e.Published, e.Updated))
-	for _, t := range []*atomText{e.Summary, e.Content} {
+	// The full content if the feed gave it, else the summary.
+	for _, t := range []*atomText{e.Content, e.Summary} {
 		if t != nil {
-			p.Snippet = truncate(stripTags(t.Body), 280)
-			break
+			if p.Body = paragraphs(t.Body); len(p.Body) > 0 {
+				break
+			}
 		}
 	}
 	return p
 }
 
-func truncate(s string, n int) string {
-	r := []rune(s)
-	if len(r) <= n {
-		return s
+// host labels a post's link with the site it goes to, which for a
+// linked-list post is the article being linked to, not the feed's own site.
+func host(s string) string {
+	if u, err := url.Parse(s); err == nil && u.Host != "" {
+		return strings.TrimPrefix(u.Hostname(), "www.")
 	}
-	return string(r[:n]) + "…"
+	return "link"
 }
 
 // html/template escapes every value and drops unsafe URLs such as
@@ -97,7 +103,8 @@ var indexTemplate = template.Must(template.New("index").Funcs(template.FuncMap{
 		}
 		return t.UTC().Format("Mon 2 Jan 2006, 15:04 UTC")
 	},
-	"iso": func(t time.Time) string { return t.UTC().Format(time.RFC3339) },
+	"iso":  func(t time.Time) string { return t.UTC().Format(time.RFC3339) },
+	"host": host,
 }).Parse(`<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
@@ -106,19 +113,20 @@ var indexTemplate = template.Must(template.New("index").Funcs(template.FuncMap{
 <style>
 body { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; color: #222; }
 article { border-bottom: 1px solid #ddd; padding: 0.75rem 0; }
-h2 { font-size: 1.05rem; margin: 0; }
+summary { cursor: pointer; }
+h2 { display: inline; font-size: 1.05rem; margin: 0; }
 a { color: #0645ad; text-decoration: none; }
 .meta { color: #666; font-size: 0.85rem; }
-p { margin: 0.25rem 0 0; }
+p { margin: 0.5rem 0 0; }
 footer { color: #888; font-size: 0.8rem; margin-top: 1rem; }
 @media (prefers-color-scheme: dark) { body { background: #111; color: #ddd; } a { color: #8ab4f8; } article { border-color: #333; } }
 </style>
 <h1>Latest posts</h1>
-{{range .Posts}}<article>
-<h2>{{if .Link}}<a href="{{.Link}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</h2>
-<div class="meta">{{.Source}}{{if not .Date.IsZero}} · <time datetime="{{iso .Date}}">{{date .Date}}</time>{{end}}{{with .Related}} · <a href="{{.}}">permalink</a>{{end}}</div>
-{{with .Snippet}}<p>{{.}}</p>{{end}}
-</article>
+{{range .Posts}}<article><details>
+<summary><h2>{{.Title}}</h2></summary>
+<p class="meta">{{.Source}}{{if not .Date.IsZero}} · <time datetime="{{iso .Date}}">{{date .Date}}</time>{{end}}{{with .Link}} · <a href="{{.}}">{{host .}}</a>{{end}}{{with .Related}} · <a href="{{.}}">permalink</a>{{end}}</p>
+{{range .Body}}<p>{{.}}</p>
+{{end}}</details></article>
 {{else}}<p>No posts yet.</p>
 {{end}}<footer>Built {{date .Generated}} from const/items/ by rss-reader.</footer>
 </html>

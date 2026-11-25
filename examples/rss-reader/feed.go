@@ -307,12 +307,26 @@ func resolve(base *url.URL, ref string) string {
 	return u.String()
 }
 
-// stripTags turns an HTML fragment into plain text, for titles and the
-// view's snippets. Block tags become spaces and inline ones vanish, so
-// "<p>a</p><p>b</p>" reads "a b" and "<b>a</b>." reads "a.". The page itself
-// is escaped by html/template.
+// stripTags turns an HTML fragment into plain text, for titles. Block tags
+// become spaces and inline ones vanish, so "<p>a</p><p>b</p>" reads "a b" and
+// "<b>a</b>." reads "a.". The page itself is escaped by html/template.
 func stripTags(s string) string {
+	return strings.Join(paragraphs(s), " ")
+}
+
+// paragraphs turns an HTML fragment into plain-text paragraphs, for the
+// view's full text: each block tag (<p>, <br>, <li>, <h2>…) starts a new
+// paragraph, inline tags vanish and whitespace collapses. The contents of
+// <script> and <style> are dropped.
+func paragraphs(s string) []string {
+	var out []string
 	var b strings.Builder
+	flush := func() {
+		if t := strings.Join(strings.Fields(html.UnescapeString(b.String())), " "); t != "" {
+			out = append(out, t)
+		}
+		b.Reset()
+	}
 	for {
 		start := strings.IndexByte(s, '<')
 		if start < 0 {
@@ -324,16 +338,42 @@ func stripTags(s string) string {
 		if end < 0 {
 			break
 		}
-		name := strings.ToLower(strings.TrimLeft(s[start+1:start+end], "/"))
+		tag := s[start+1 : start+end]
+		closing := strings.HasPrefix(tag, "/")
+		name := strings.ToLower(strings.TrimLeft(tag, "/"))
 		if i := strings.IndexAny(name, " \t\n/"); i >= 0 {
 			name = name[:i]
 		}
-		if !inlineTags[name] {
+		s = s[start+end+1:]
+		switch {
+		case name == "script" || name == "style":
+			if closing {
+				break
+			}
+			if i := strings.Index(strings.ToLower(s), "</"+name); i >= 0 {
+				s = s[i:]
+			} else {
+				s = ""
+			}
+		case inlineTags[name]:
+		case blockTags[name]:
+			flush()
+		default:
 			b.WriteByte(' ')
 		}
-		s = s[start+end+1:]
 	}
-	return strings.Join(strings.Fields(html.UnescapeString(b.String())), " ")
+	flush()
+	return out
+}
+
+// blockTags start a new paragraph in paragraphs.
+var blockTags = map[string]bool{
+	"address": true, "article": true, "aside": true, "blockquote": true,
+	"br": true, "dd": true, "div": true, "dl": true, "dt": true,
+	"figcaption": true, "figure": true, "footer": true, "h1": true, "h2": true,
+	"h3": true, "h4": true, "h5": true, "h6": true, "header": true, "hr": true,
+	"li": true, "ol": true, "p": true, "pre": true, "section": true,
+	"table": true, "tr": true, "ul": true,
 }
 
 var inlineTags = map[string]bool{
