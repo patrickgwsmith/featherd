@@ -325,8 +325,8 @@ func TestHighOnlyVendorView(t *testing.T) {
 	if got := entryIDs(env.feedAt(t, "view/sqlite.xml")); strings.Join(got, " ") != "CVE-2026-7001" {
 		t.Fatalf("sqlite.xml: %v", got)
 	}
-	if page, _, _, _ := env.object(t, "view/sqlite.html"); !strings.Contains(page, "crafted query can crash") || !strings.Contains(page, "affecting SQLite") {
-		t.Error("sqlite.html doesn't list SQLite's CVE as affecting SQLite")
+	if page, _, _, _ := env.object(t, "view/sqlite.html"); !strings.Contains(page, "crafted query can crash") {
+		t.Error("sqlite.html doesn't list SQLite's CVE")
 	}
 	if got := entryIDs(env.feedAt(t, "view/nginx.xml")); strings.Join(got, " ") != "CVE-2026-8001" {
 		t.Fatalf("nginx.xml: %v", got)

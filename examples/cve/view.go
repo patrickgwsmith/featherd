@@ -670,7 +670,6 @@ nav { view-transition-name: sidebar; }
 <nav aria-label="CVE lists"><ul>{{range .Nav}}<li>{{if eq .Href $.Page}}<strong aria-current="page"><span>{{.Title}}</span>{{.Spark}}</strong>{{else}}<a href="{{.Href}}"><span>{{.Title}}</span>{{.Spark}}</a>{{end}}</li>{{end}}</ul></nav>
 <main>
 <h1>{{.Title}} <a class="feed" href="{{.Feed}}" title="Atom feed" aria-label="Atom feed"><svg viewBox="0 0 8 8" aria-hidden="true"><rect width="8" height="8" rx="1.5" fill="#f26522"/><circle cx="2" cy="6" r="1" fill="#fff"/><path d="M1 4a3 3 0 0 1 3 3h1a4 4 0 0 0-4-4z" fill="#fff"/><path d="M1 2a5 5 0 0 1 5 5h1a6 6 0 0 0-6-6z" fill="#fff"/></svg></a></h1>
-<p>The {{len .CVEs}} newest CVE records {{.About}} in <a href="{{.SourceURL}}">{{.Source}}</a>.</p>
 {{with .Chart}}{{.HTML}}
 {{end}}{{range .CVEs}}<article>
 <details><summary><h2><span class="id">{{.ID}}</span> {{.Title}}</h2>
@@ -686,7 +685,7 @@ nav { view-transition-name: sidebar; }
 </details>
 </article>
 {{else}}<p>No CVEs yet.</p>
-{{end}}<footer>Built {{date .Generated}} from cvelistV5 at <span class="id">{{short .Commit}}</span> by cve-sync. · <a href="{{.Feed}}">Atom feed</a></footer>
+{{end}}<footer>Built {{date .Generated}} from <a href="https://github.com/CVEProject/cvelistV5">cvelistV5</a> at <span class="id">{{short .Commit}}</span>{{if ne .Source "cvelistV5"}} and <a href="{{.SourceURL}}">{{.Source}}</a>{{end}} by cve-sync. · <a href="{{.Feed}}">Atom feed</a></footer>
 </main>
 </div>
 </html>

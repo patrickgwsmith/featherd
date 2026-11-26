@@ -241,6 +241,9 @@ func TestHighView(t *testing.T) {
 	if strings.Contains(page, "CVE-2026-0001") || strings.Contains(page, "CVE-2026-0006") {
 		t.Error("index.html has a CVE it shouldn't")
 	}
+	if !strings.Contains(page, `from <a href="https://github.com/CVEProject/cvelistV5">cvelistV5</a> at`) || strings.Contains(page, "newest CVE records") {
+		t.Error("index.html should link cvelistV5 in the footer, not under the heading")
+	}
 	// high.html, its old address, is a copy of it.
 	if old, _, _, _ := env.object(t, highPageKey); old != page {
 		t.Error("high.html isn't a copy of index.html")
