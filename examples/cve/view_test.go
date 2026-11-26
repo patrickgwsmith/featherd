@@ -343,3 +343,23 @@ func TestPageDetails(t *testing.T) {
 		t.Error("description truncated or missing")
 	}
 }
+
+// Patchstack's titles come with HTML entities; they're decoded once, and
+// the template escapes the decoded text again.
+func TestTitleEntities(t *testing.T) {
+	rec := `{"cveMetadata":{"cveId":"CVE-2026-0003"},"containers":{"cna":{"title":"WordPress Soro &#8211; SEO Autopilot &amp; AI <b> plugin"}}}`
+	v, err := newViewCVE(recentChange{}, []byte(rec))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "WordPress Soro – SEO Autopilot & AI <b> plugin"; v.Title != want {
+		t.Errorf("title %q; want %q", v.Title, want)
+	}
+	var b strings.Builder
+	if err := indexTemplate.Execute(&b, viewPage{CVEs: []viewCVE{v}}); err != nil {
+		t.Fatal(err)
+	}
+	if page := b.String(); !strings.Contains(page, "Soro – SEO Autopilot &amp; AI &lt;b&gt; plugin</h2>") {
+		t.Errorf("title not escaped once:\n%s", page)
+	}
+}

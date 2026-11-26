@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"encoding/xml"
 	"fmt"
+	"html"
 	"html/template"
 	"net/http"
 	"sort"
@@ -248,8 +249,8 @@ func (s *syncer) putView(ctx context.Context, page viewPage, feedKey string, pag
 	if page.Source == "" {
 		page.Source, page.SourceURL = "cvelistV5", "https://github.com/CVEProject/cvelistV5"
 	}
-	var html bytes.Buffer
-	if err := indexTemplate.Execute(&html, page); err != nil {
+	var body bytes.Buffer
+	if err := indexTemplate.Execute(&body, page); err != nil {
 		return err
 	}
 	feed, err := page.atom()
@@ -257,7 +258,7 @@ func (s *syncer) putView(ctx context.Context, page viewPage, feedKey string, pag
 		return err
 	}
 	for _, key := range pageKeys {
-		if _, err := s.s3.put(ctx, key, "text/html; charset=utf-8", html.Bytes(), "", ""); err != nil {
+		if _, err := s.s3.put(ctx, key, "text/html; charset=utf-8", body.Bytes(), "", ""); err != nil {
 			return err
 		}
 	}
@@ -356,7 +357,10 @@ func newViewCVE(rc recentChange, data []byte) (viewCVE, error) {
 	}
 	m, cna := rec.CVEMetadata, rec.Containers.CNA
 	v := viewCVE{
-		ID: m.CVEID, Title: cna.Title, Assigner: m.AssignerShortName, Path: rc.Path,
+		// Some CNAs, Patchstack's especially, write titles with HTML
+		// entities ("Soro &#8211; SEO Autopilot &amp; AI"), so decode them;
+		// the page template and the feed escape the text again.
+		ID: m.CVEID, Title: html.UnescapeString(cna.Title), Assigner: m.AssignerShortName, Path: rc.Path,
 		New: rc.New, Rejected: m.State == "REJECTED",
 		Published: parseCVETime(m.DatePublished), Updated: parseCVETime(m.DateUpdated),
 	}
