@@ -275,6 +275,19 @@ func TestSigV4Handler(t *testing.T) {
 	if code, _, body := send(httptest.NewRequest(http.MethodHead, "/secure/a%20b/%C3%BCn%C3%AFcode%2Bkey", nil)); code != http.StatusForbidden || body != "" {
 		t.Errorf("unsigned HEAD: status = %d body = %q", code, body)
 	}
+
+	// Signature verification must not mutate incoming request headers when
+	// normalizing whitespace for the canonical request.
+	req := httptest.NewRequest(http.MethodGet, "/secure/a%20b/%C3%BCn%C3%AFcode%2Bkey", nil)
+	const rawHeader = "  a   b  "
+	req.Header.Set("X-Custom", rawHeader)
+	signRequest(t, req, testAccessKeyID, testSecretAccessKey, now, "x-custom")
+	if code, _, body := send(req); code != http.StatusOK {
+		t.Fatalf("signed with spaced header: status = %d %s", code, body)
+	}
+	if got := req.Header.Get("X-Custom"); got != rawHeader {
+		t.Errorf("X-Custom header mutated to %q, want %q", got, rawHeader)
+	}
 }
 
 func TestAuthFromEnv(t *testing.T) {

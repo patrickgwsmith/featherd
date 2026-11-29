@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
@@ -8,7 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -154,7 +155,7 @@ func (a *sigV4Auth) check(r *http.Request) error {
 		return err
 	}
 
-	scope, err := a.checkCredential(req)
+	credDate, region, scope, err := a.checkCredential(req)
 	if err != nil {
 		return err
 	}
@@ -162,8 +163,8 @@ func (a *sigV4Auth) check(r *http.Request) error {
 	if err != nil {
 		return a.malformed(req, "X-Amz-Date must be in the ISO8601 Long Format \"yyyyMMdd'T'HHmmss'Z'\"")
 	}
-	if scope[1] != req.amzDate[:8] {
-		return a.malformed(req, "The credential's date "+scope[1]+" does not match X-Amz-Date "+req.amzDate[:8]+".")
+	if credDate != req.amzDate[:8] {
+		return a.malformed(req, "The credential's date "+credDate+" does not match X-Amz-Date "+req.amzDate[:8]+".")
 	}
 	now := a.now()
 	if req.presigned {
@@ -173,7 +174,7 @@ func (a *sigV4Auth) check(r *http.Request) error {
 		if now.After(date.Add(time.Duration(req.expires) * time.Second)) {
 			return accessDenied("Request has expired")
 		}
-	} else if d := now.Sub(date); d > maxClockSkew || d < -maxClockSkew {
+	} else if now.Sub(date).Abs() > maxClockSkew {
 		return &authError{http.StatusForbidden, "RequestTimeTooSkewed", "The difference between the request time and the current time is too large."}
 	}
 
@@ -184,8 +185,7 @@ func (a *sigV4Auth) check(r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	scopeString := strings.Join(scope[1:], "/")
-	want := sigV4Signature(a.secretAccessKey, scope[1], scope[2], stringToSign(req.amzDate, scopeString, canonical))
+	want := sigV4Signature(a.secretAccessKey, credDate, region, stringToSign(req.amzDate, scope, canonical))
 	got, err := hex.DecodeString(req.signature)
 	if err != nil || !hmac.Equal(got, want) {
 		return errSignatureMismatch
@@ -193,26 +193,26 @@ func (a *sigV4Auth) check(r *http.Request) error {
 	return nil
 }
 
-// checkCredential checks the credential, <key-id>/<date>/<region>/s3/aws4_request,
-// and returns it split on "/".
-func (a *sigV4Auth) checkCredential(req sigV4Request) ([]string, error) {
-	scope := strings.Split(req.credential, "/")
-	if len(scope) != 5 || scope[0] == "" || scope[2] == "" {
-		return nil, a.malformed(req, "The credential must be <access-key-id>/<date>/<region>/s3/aws4_request.")
+// checkCredential validates <key-id>/<date>/<region>/s3/aws4_request and
+// returns its date, region, and credential scope (<date>/<region>/s3/aws4_request).
+func (a *sigV4Auth) checkCredential(req sigV4Request) (date, region, scope string, err error) {
+	parts := strings.Split(req.credential, "/")
+	if len(parts) != 5 || parts[0] == "" || parts[2] == "" {
+		return "", "", "", a.malformed(req, "The credential must be <access-key-id>/<date>/<region>/s3/aws4_request.")
 	}
-	if scope[0] != a.accessKeyID {
-		return nil, &authError{http.StatusForbidden, "InvalidAccessKeyId", "The AWS Access Key Id you provided does not exist in our records."}
+	if parts[0] != a.accessKeyID {
+		return "", "", "", &authError{http.StatusForbidden, "InvalidAccessKeyId", "The AWS Access Key Id you provided does not exist in our records."}
 	}
-	if len(scope[1]) != 8 {
-		return nil, a.malformed(req, "The credential's date must be yyyyMMdd.")
+	if len(parts[1]) != 8 {
+		return "", "", "", a.malformed(req, "The credential's date must be yyyyMMdd.")
 	}
-	if scope[3] != sigV4Service {
-		return nil, a.malformed(req, "The credential's service must be s3, not "+strconv.Quote(scope[3])+".")
+	if parts[3] != sigV4Service {
+		return "", "", "", a.malformed(req, "The credential's service must be s3, not "+strconv.Quote(parts[3])+".")
 	}
-	if scope[4] != sigV4Terminator {
-		return nil, a.malformed(req, "The credential must end in aws4_request.")
+	if parts[4] != sigV4Terminator {
+		return "", "", "", a.malformed(req, "The credential must end in aws4_request.")
 	}
-	return scope, nil
+	return parts[1], parts[2], req.credential[len(parts[0])+1:], nil
 }
 
 func (a *sigV4Auth) malformed(req sigV4Request, message string) error {
@@ -277,13 +277,7 @@ func parsePresignedQuery(r *http.Request, query url.Values) (sigV4Request, error
 		return sigV4Request{}, malformedQuery("X-Amz-Expires must be less than a week (in seconds) that is; the maximum expires is 604800 seconds")
 	}
 	// A presigned URL's body is unsigned unless it signs a digest.
-	payloadHash := query.Get("X-Amz-Content-Sha256")
-	if payloadHash == "" {
-		payloadHash = r.Header.Get("X-Amz-Content-Sha256")
-	}
-	if payloadHash == "" {
-		payloadHash = unsignedPayload
-	}
+	payloadHash := cmp.Or(query.Get("X-Amz-Content-Sha256"), r.Header.Get("X-Amz-Content-Sha256"), unsignedPayload)
 	return sigV4Request{
 		credential:    query.Get("X-Amz-Credential"),
 		signedHeaders: strings.Split(query.Get("X-Amz-SignedHeaders"), ";"),
@@ -322,7 +316,7 @@ func checkSignedHeaders(r *http.Request, signed []string) error {
 		}
 	}
 	if len(unsigned) > 0 {
-		sort.Strings(unsigned)
+		slices.Sort(unsigned)
 		return accessDenied("There were headers present in the request which were not signed: " + strings.Join(unsigned, ", "))
 	}
 	return nil
@@ -358,25 +352,26 @@ func canonicalRequest(r *http.Request, query url.Values, req sigV4Request) (stri
 // canonicalQuery encodes every parameter, sorted, leaving out a presigned
 // URL's own signature.
 func canonicalQuery(query url.Values, presigned bool) string {
-	var pairs []string
+	type pair struct{ name, value string }
+	var pairs []pair
 	for name, values := range query {
 		if presigned && name == "X-Amz-Signature" {
 			continue
 		}
+		en := uriEncode(name, true)
 		for _, value := range values {
-			pairs = append(pairs, uriEncode(name, true)+"="+uriEncode(value, true))
+			pairs = append(pairs, pair{en, uriEncode(value, true)})
 		}
 	}
 	// Sorted by encoded name, then by encoded value.
-	sort.Slice(pairs, func(i, j int) bool {
-		ni, vi, _ := strings.Cut(pairs[i], "=")
-		nj, vj, _ := strings.Cut(pairs[j], "=")
-		if ni != nj {
-			return ni < nj
-		}
-		return vi < vj
+	slices.SortFunc(pairs, func(a, b pair) int {
+		return cmp.Or(cmp.Compare(a.name, b.name), cmp.Compare(a.value, b.value))
 	})
-	return strings.Join(pairs, "&")
+	parts := make([]string, len(pairs))
+	for i, p := range pairs {
+		parts[i] = p.name + "=" + p.value
+	}
+	return strings.Join(parts, "&")
 }
 
 // headerValue returns the canonical value of a signed header: its values
@@ -386,6 +381,9 @@ func headerValue(r *http.Request, name string) (string, bool) {
 	switch name {
 	case "host":
 		// net/http moves Host out of the header map.
+		if r.Host == "" {
+			return "", false
+		}
 		values = []string{r.Host}
 	case "content-length":
 		values = r.Header.Values(name)
@@ -395,13 +393,14 @@ func headerValue(r *http.Request, name string) (string, bool) {
 	default:
 		values = r.Header.Values(name)
 	}
-	if len(values) == 0 || name == "host" && r.Host == "" {
+	if len(values) == 0 {
 		return "", false
 	}
+	norm := make([]string, len(values))
 	for i, v := range values {
-		values[i] = strings.Join(strings.Fields(v), " ")
+		norm[i] = strings.Join(strings.Fields(v), " ")
 	}
-	return strings.Join(values, ","), true
+	return strings.Join(norm, ","), true
 }
 
 // uriEncode percent-encodes every byte except A-Z, a-z, 0-9, '-', '.', '_'

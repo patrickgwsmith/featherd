@@ -16,13 +16,13 @@ func checkMeta(t *testing.T, path string, want map[string][2]string) {
 	t.Helper()
 	store := openSQLARStore(t, path)
 	defer store.Close()
-	n, _, err := store.queryInt(`SELECT count(*) FROM content_meta`, nil)
+	n, err := store.queryInt(`SELECT count(*) FROM content_meta`, nil)
 	if err != nil || n != int64(len(want)) {
 		t.Fatalf("content_meta has %d rows, %v; want %d", n, err, len(want))
 	}
 	for key, w := range want {
 		sum := sha256.Sum256([]byte(w[0]))
-		n, _, err := store.queryInt(`SELECT count(*) FROM content_meta WHERE name = :k AND sha256 = :s AND content_type = :ct`,
+		n, err := store.queryInt(`SELECT count(*) FROM content_meta WHERE name = :k AND sha256 = :s AND content_type = :ct`,
 			params{"k": key, "s": sum[:], "ct": w[1]})
 		if err != nil || n != 1 {
 			t.Errorf("%s: no content_meta row with the digest of %q and %q (%v)", key, w[0], w[1], err)
@@ -154,7 +154,7 @@ INSERT INTO sqlar(name, mode, mtime, sz, data) SELECT printf('k%05d', n), 33188,
 		t.Fatalf("output %q, want %q", out.String(), want)
 	}
 	store = openSQLARStore(t, path)
-	if got, _, err := store.queryInt(`SELECT count(*) FROM content_meta`, nil); err != nil || got != int64(n+1) {
+	if got, err := store.queryInt(`SELECT count(*) FROM content_meta`, nil); err != nil || got != int64(n+1) {
 		t.Fatalf("content_meta has %d rows, %v; want %d", got, err, n+1)
 	}
 }

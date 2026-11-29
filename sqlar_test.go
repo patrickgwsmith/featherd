@@ -101,7 +101,7 @@ func TestSQLARReadsEntriesFromOtherTools(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if entries, _, err := store.queryInt(`SELECT count(*) FROM sqlar`, nil); err != nil || entries != 4 {
+	if entries, err := store.queryInt(`SELECT count(*) FROM sqlar`, nil); err != nil || entries != 4 {
 		t.Fatalf("sqlar entries = %d, %v; DELETE removed a directory or symlink", entries, err)
 	}
 
@@ -115,7 +115,7 @@ func TestSQLARReadsEntriesFromOtherTools(t *testing.T) {
 	if err := store.Delete("b", "dir/z.txt", nil); err != nil {
 		t.Fatal(err)
 	}
-	if meta, _, err := store.queryInt(`SELECT count(*) FROM content_meta`, nil); err != nil || meta != 0 {
+	if meta, err := store.queryInt(`SELECT count(*) FROM content_meta`, nil); err != nil || meta != 0 {
 		t.Fatalf("content_meta rows = %d, %v; want 0", meta, err)
 	}
 }
@@ -487,7 +487,7 @@ func TestStoreIsReadOnlyUntilWritten(t *testing.T) {
 	if _, err := store.Put("b", "k", []byte("v"), "", nil, false); err != nil {
 		t.Fatal(err)
 	}
-	if isDelete, _, err := store.queryInt(`SELECT journal_mode = 'delete' FROM pragma_journal_mode`, nil); err != nil || isDelete != 1 {
+	if isDelete, err := store.queryInt(`SELECT journal_mode = 'delete' FROM pragma_journal_mode`, nil); err != nil || isDelete != 1 {
 		t.Fatalf("journal_mode is not delete: %v", err)
 	}
 	if _, err := os.Stat(path + "-wal"); !errors.Is(err, os.ErrNotExist) {
@@ -536,7 +536,7 @@ func TestServesDatabaseSwitchedToWAL(t *testing.T) {
 	if got, err := writer.Get("b", "a"); err != nil || string(got.Body) != "before" {
 		t.Fatalf("get = %q, %v", got.Body, err)
 	}
-	if isWAL, _, err := writer.queryInt(`SELECT journal_mode = 'wal' FROM pragma_journal_mode`, nil); err != nil || isWAL != 1 {
+	if isWAL, err := writer.queryInt(`SELECT journal_mode = 'wal' FROM pragma_journal_mode`, nil); err != nil || isWAL != 1 {
 		t.Fatalf("journal_mode is not wal: %v", err)
 	}
 	reader := openSQLARStore(t, path)
