@@ -2,6 +2,7 @@ package main
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -90,4 +91,79 @@ var nginxProduct = &product{
 		return vp.Product == "nginx"
 	},
 	described: versioned(`nginx(?: njs| unit)?|njs`),
+}
+
+// productNamed is a product matcher for an exact product name, from any
+// vendor but those listed (the wrappers and forks that reuse the name).
+func productNamed(names []string, notVendors ...string) func(vendorProduct) bool {
+	return func(vp vendorProduct) bool {
+		return slices.Contains(names, vp.Product) && !slices.Contains(notVendors, vp.Vendor)
+	}
+}
+
+// OpenSSH: OpenBSD's, portable or not, and the distributions' packages,
+// not tools named for it ("openssh key parser").
+var opensshProduct = &product{
+	named:     productNamed([]string{"openssh", "openssh-portable", "portable openssh"}),
+	described: versioned(`openssh(?:-portable)?|portable openssh`),
+}
+
+// ICU: International Components for Unicode, C/C++ (ICU4C) and Java
+// (ICU4J). Few records name it, and others use "ICU" for their own tools
+// (Johnson Controls's iSTAR Configuration Utility), so a plain "icu" is
+// only Red Hat's package or the ICU project's, and a description has to
+// spell out the name, which records seldom follow with a version.
+var icuProduct = &product{
+	named: func(vp vendorProduct) bool {
+		switch vp.Product {
+		case "international components for unicode", "icu4c", "icu4j", "libicu":
+			return true
+		case "icu":
+			return vp.Vendor == "red hat" || vp.Vendor == "icu-project" || vp.Vendor == "unicode"
+		}
+		return false
+	},
+	described: regexp.MustCompile(`(?i)\bInternational Components for Unicode\b|\bICU4[CJ]\b|\blibicu\b`),
+}
+
+// libxml2: GNOME's XML library and its xmllint, not the bindings
+// (lxml, Nokogiri) that bundle it.
+var libxml2Product = &product{
+	named:     productNamed([]string{"libxml2", "libxml"}),
+	described: versioned(`libxml2?`),
+}
+
+// zlib: Mark Adler's library and its MiniZip, not Ruby's zlib gem,
+// Perl's Compress::Raw::Zlib or Cloudflare's fork.
+var zlibProduct = &product{
+	named:     productNamed([]string{"zlib"}, "ruby", "cloudflare"),
+	described: regexp.MustCompile(`(?i)(?:^|[^:\w-])zlib(?: \(aka [^)]*\))? (?:v?[0-9]|before\b|through\b|prior to\b)`),
+}
+
+// glibc: the GNU C Library, which has its own CNA since 2023 but whose
+// older CVEs are MITRE's and Red Hat's; not eglibc or musl.
+var glibcProduct = &product{
+	named: func(vp vendorProduct) bool {
+		switch vp.Product {
+		case "glibc", "gnu glibc", "gnu c library", "the gnu c library", "gnu libc":
+			return true
+		}
+		// "glibc 2.19 through 2.26", as one record names it.
+		return strings.HasPrefix(vp.Product, "glibc ")
+	},
+	described: versioned(`glibc|gnu c library|gnu libc`),
+}
+
+// FreeType: the font renderer (FreeType 2), not the Python or Rust
+// bindings named for it.
+var freetypeProduct = &product{
+	named:     productNamed([]string{"freetype", "freetype2"}),
+	described: versioned(`freetype2?`),
+}
+
+// HarfBuzz: the text shaper, not the bindings named for it
+// ("harfbuzz::shaper").
+var harfbuzzProduct = &product{
+	named:     productNamed([]string{"harfbuzz"}),
+	described: versioned(`harfbuzz`),
 }

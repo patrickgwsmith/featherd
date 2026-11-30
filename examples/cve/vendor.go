@@ -69,8 +69,14 @@ type vendor struct {
 //
 // curl has its own CNA too, covering the curl tool and libcurl, a dozen
 // or two a year, each rated in its advisory and often unscored, so its
-// page shows them all as well. It comes last, so a bucket without its
-// feed yet gets the vendor views rewritten.
+// page shows them all as well.
+//
+// OpenSSH, ICU, libxml2, zlib, glibc, FreeType and HarfBuzz are libraries
+// found nearly everywhere, products rather than CNAs (glibc's own CNA is
+// new; its older CVEs are MITRE's and Red Hat's), so like SQLite their
+// pages pick records by what they affect, and each has a few dozen a year
+// at most, so all show them all. HarfBuzz comes last, so a bucket without
+// its feed yet gets the vendor views rewritten.
 var vendors = []vendor{
 	{Name: "apple", Assigner: "apple", Title: "Apple"},
 	{Name: "android", Assigner: "google_android", Title: "Android", OSV: true},
@@ -84,6 +90,13 @@ var vendors = []vendor{
 	{Name: "nginx", Product: nginxProduct, Title: "nginx"},
 	{Name: "postgresql", Assigner: "PostgreSQL", Title: "PostgreSQL"},
 	{Name: "curl", Assigner: "curl", Title: "curl"},
+	{Name: "openssh", Product: opensshProduct, Title: "OpenSSH"},
+	{Name: "icu", Product: icuProduct, Title: "ICU"},
+	{Name: "libxml2", Product: libxml2Product, Title: "libxml2"},
+	{Name: "zlib", Product: zlibProduct, Title: "zlib"},
+	{Name: "glibc", Product: glibcProduct, Title: "glibc"},
+	{Name: "freetype", Product: freetypeProduct, Title: "FreeType"},
+	{Name: "harfbuzz", Product: harfbuzzProduct, Title: "HarfBuzz"},
 }
 
 // vendorsFor is the vendors whose views a record belongs in: the one
@@ -177,8 +190,8 @@ type recordInfo struct {
 	Published    time.Time
 	Rejected     bool
 	Refs         []string // reference URLs, the CNA's then the ADPs'
-	// Affected is the vendor and product of each affected entry and CPE,
-	// the CNA's then the ADPs'. Unnamed is set if the CNA's name none
+	// Affected is the vendor and product of each affected entry, its
+	// packageName as a product, and its CPEs, the CNA's then the ADPs'. Unnamed is set if the CNA's name none
 	// ("n/a"), as in most MITRE records, whose Description says instead.
 	Affected    []vendorProduct
 	Unnamed     bool
@@ -191,9 +204,10 @@ func parseRecordInfo(data []byte) (recordInfo, error) {
 			URL string `json:"url"`
 		} `json:"references"`
 		Affected []struct {
-			Vendor  string   `json:"vendor"`
-			Product string   `json:"product"`
-			CPEs    []string `json:"cpes"`
+			Vendor      string   `json:"vendor"`
+			Product     string   `json:"product"`
+			PackageName string   `json:"packageName"`
+			CPEs        []string `json:"cpes"`
 		} `json:"affected"`
 		Descriptions []struct {
 			Lang  string `json:"lang"`
@@ -232,6 +246,11 @@ func parseRecordInfo(data []byte) (recordInfo, error) {
 				info.Unnamed = false
 			}
 			info.Affected = append(info.Affected, vp)
+			// Red Hat names the product "Red Hat Enterprise Linux 9" and
+			// the package it fixes, "openssh", as packageName.
+			if !unnamed(a.PackageName) {
+				info.Affected = append(info.Affected, newVendorProduct(a.Vendor, a.PackageName))
+			}
 			for _, cpe := range a.CPEs {
 				if vp, ok := cpeVendorProduct(cpe); ok {
 					info.Affected = append(info.Affected, vp)
