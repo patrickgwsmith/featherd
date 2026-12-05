@@ -281,6 +281,11 @@ table is left alone.
 
 ## Examples
 
+- [`examples/atmosphere`](examples/atmosphere): mirror NASA GISTEMP's
+  global temperatures, NOAA's CO₂ and methane measurements and Our World
+  in Data's emissions, revalidating each file with its ETag and storing
+  it only when its sha256 changes, and draw them as SVG charts on a static
+  page. A standalone Go program with its own module.
 - [`examples/atomic-publish`](examples/atomic-publish): publish a
   directory, such as a static site, so readers see the whole old release
   or the whole new one. The `current` pointer is switched with `If-Match`,
