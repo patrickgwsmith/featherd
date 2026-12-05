@@ -151,7 +151,8 @@ git push exe main
 ssh featherd.exe.xyz bash -s -- atmosphere < examples/deploy.sh
 ```
 
-Every run does `atmosphere-sync -once`, four conditional GETs when nothing
+It runs `atmosphere-sync -once` every 3 hours (`interval` in
+`deploy.conf`); a run is four conditional GETs when nothing
 changed. The page is published at `:8000/atmosphere/` and `mut/sources` at
 `:8000/atmosphere/sources.json`. The raw files under `refs/` stay in the
 bucket; they're not published.

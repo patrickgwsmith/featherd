@@ -13,6 +13,7 @@
 #   seed      KEY=FILE pairs, each uploaded only while KEY is missing
 #   config    KEY=FILE pairs, each uploaded whenever KEY differs from FILE
 #   publish   KEY=PATH pairs, each copied to $WWW/<example>/PATH after a run
+#   interval  optional: time between its runs, overriding EVERY
 #   check()   optional: stop with die if the server can't run it
 #   build()   optional: build it, writing any one binary to $bin
 #   run()     poll once; $bin, FEATHERD and BUCKET are set
@@ -37,7 +38,7 @@
 #   DATA   featherd's --dir [~/featherd-data]
 #   WWW    Caddy's site root [/var/www/featherd]
 #   PORT   Caddy's port [8000]
-#   EVERY  time between runs of each example [15min]
+#   EVERY  time between runs of each example without an interval [15min]
 
 main() {
 	set -euo pipefail
@@ -197,6 +198,26 @@ main() {
 		[Install]
 		WantedBy=timers.target
 	EOF
+	# An example's own interval overrides $every with a drop-in.
+	local interval dropin
+	for name; do
+		interval=$(load "$name" </dev/null && echo "$interval")
+		dropin=/etc/systemd/system/featherd-example@$name.timer.d/interval.conf
+		if [[ -n $interval ]]; then
+			put "$dropin" <<-EOF && restart_timers=1
+				[Unit]
+				Description=Run featherd example %i every $interval
+
+				[Timer]
+				OnUnitInactiveSec=
+				OnUnitInactiveSec=$interval
+			EOF
+		elif sudo test -e "$dropin"; then
+			sudo rm -f "$dropin"
+			log "removed $dropin"
+			restart_timers=1
+		fi
+	done
 
 	# Caddy. This replaces the default Caddyfile. / lists the examples.
 	put /etc/caddy/Caddyfile <<-EOF && restart_caddy=1
@@ -280,7 +301,7 @@ run_example() {
 # load NAME: change to examples/NAME and read its deploy.conf.
 load() {
 	cd "$SRC/examples/$1"
-	bucket=$1 bin=$SRC/bin/$1 seed=() config=() publish=()
+	bucket=$1 bin=$SRC/bin/$1 seed=() config=() publish=() interval=
 	unset -f check build run
 	. ./deploy.conf
 	declare -F run >/dev/null || die "examples/$1/deploy.conf defines no run"
