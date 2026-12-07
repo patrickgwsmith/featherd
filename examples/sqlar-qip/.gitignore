@@ -1,1 +1,3 @@
-build/
+build/*
+# Committed so a deploy can serve it without the Odin compiler.
+!build/browse.wasm

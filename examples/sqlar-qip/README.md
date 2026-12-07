@@ -42,7 +42,7 @@ directly. It checks the header, then reads the schema on page 1 for the
   the row back together from its overflow pages, and returns `data`. If
   `data` is shorter than `sz`, the row is zlib-compressed, and it's
   inflated to exactly `sz` bytes, with the Adler-32 checksum verified.
-  `components/get-object/inflate.odin` is the decoder, a port of zlib's
+  `components/zlib/inflate.odin` is the decoder, a port of zlib's
   `puff.c`.
 - **Why a form:** uniforms are numbers only, so the key can't be one. QIP's
   canonical form, with the boundary `uuid-00000000-0000-0000-0000-000000000000`,
@@ -59,7 +59,72 @@ length from the file is checked before it's used, and a walk never visits
 more pages than the file has. A corrupt file gets a rejection
 (`Corrupt`), with its offset in the input, not a trap.
 
+## Browsing an archive in the browser
+
+`sqlar-browser.js` is one file that defines a custom element. It lists an
+archive's keys beside the selected object, from a static `.sqlite3` file,
+with no server code and without downloading the whole file:
+
+```html
+<script type="module" src="sqlar-browser.js"></script>
+<sqlar-browser src="cve.sqlite3" wasm="build/browse.wasm"></sqlar-browser>
+```
+
+```sh
+make serve ARCHIVES=../../data    # a .sqlite3 file, or a directory of them
+# http://127.0.0.1:8080/
+```
+
+`serve.mjs` is a static server that answers HTTP range requests, and
+`index.html` is a page around the element. `?src=` picks the archive and
+the fragment picks the object, so a view can be linked to. `DELAY=50` adds
+50 ms to each response, to stand in for a network.
+
+It works by fetching only the pages a read needs:
+
+- **`build/browse.wasm`** is the same SQLite reader, built so the file can
+  be partly loaded. Its memory grows to the file's size, and the element
+  copies each fetched range to its own offset there, setting a bit for each
+  4 KiB block that has arrived. So the instance's memory is the cache.
+  It's committed, so a deploy can serve it without the Odin compiler; run
+  `make` after changing `components/browse`, `sqlite` or `zlib` to rebuild
+  it.
+- **A read that reaches a block that isn't loaded** answers `Incomplete`,
+  and leaves a bitmap of the blocks it wants. The element fetches them, up
+  to six ranges at a time, and calls again. The file doesn't change, so
+  each pass gets further.
+- **The names come first,** from the first 256 KiB and then the rest of the
+  PRIMARY KEY index. A walk skips a page that's missing and carries on, so
+  one pass asks for every missing page of a level. On a 13 MiB archive of
+  2,000 objects that was 18 requests and 330 KiB.
+- **Sizes and dates** are in the table's rows, on pages all over the file,
+  so they're read as each object is opened. When the first fetch gets the
+  whole file, they're listed straight away.
+- **An object** takes a pass for each b-tree level that isn't cached yet,
+  then its overflow pages. Those are usually in a row, so a read that finds
+  one missing asks for the next 16 too, or 8 times as many as it has just
+  followed in a row. A 5 MiB object took 8 requests or fewer.
+- **Objects over 1 MiB** wait for a click. Text is shown as text, never as
+  markup, images in an `<img>`, and anything else as a hex dump, each with
+  a download link.
+
+The server must answer range requests, and send an `ETag` or
+`Last-Modified` header: if either changes between requests, the element
+starts again once rather than mix two versions of the file. A server that
+ignores `Range` still works, by sending everything. From another origin it
+also needs CORS headers that expose `Content-Range` and `ETag`. Publish a
+snapshot (`.backup`, below), not a file featherd is writing to, and only a
+bucket whose every object is meant to be public.
+
+`browse.wasm` isn't a QIP Content component: its memory grows, and its
+`list`, `stat` and `get` exports answer `Incomplete`. `SqlarArchive`, in the
+same file, is the element's reader without the UI, and runs in Node.
+
 ## Limits
+
+- **In the browser:** archives up to 1 GiB and objects up to 256 MiB. The
+  list draws 2,000 keys at a time, and the filter narrows a longer one.
+  The limits below are the two QIP components'.
 
 - **Size:** inputs up to 64 MiB. `get-object` returns objects up to 64 MiB,
   and keys up to 64 KiB (featherd's are at most 1,024 bytes). The listing
@@ -99,4 +164,12 @@ installed, then compare `list-objects` with SQLite's own
   random bytes of an archive 400 times. Each component must answer or
   reject. A trap fails the test. It also passed with 20,000 rounds.
 
-`make comply` checks both components with `qipx comply`.
+`sqlar-browser.test.mjs` tests `browse.wasm` through `SqlarArchive`, with a
+fake `fetch` that serves ranges of an archive and counts them. It compares
+names, sizes and objects with SQLite's, on the same deep trees and page
+sizes, and checks how little is fetched, a server that ignores `Range`, and
+a file that changes between requests. Its fuzz test damages an archive 200
+times: every call must return or fail with a status, never trap or loop.
+It also passed with 4,000 rounds. The element's UI has no automated test.
+
+`make comply` checks the two QIP components with `qipx comply`.

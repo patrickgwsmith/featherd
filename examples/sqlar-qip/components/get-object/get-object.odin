@@ -15,6 +15,7 @@ package get_object
 
 import "base:intrinsics"
 import sq "../sqlite"
+import "../zlib"
 
 INPUT_CAP :: 64 << 20
 OUTPUT_CAP :: 64 << 20
@@ -241,7 +242,7 @@ render :: proc "contextless" (input_size: u32) -> u64 {
 		return reject(f.archive_at + row.at, .Too_Large)
 	}
 	out := output_buf[:size]
-	if !inflate_zlib(data.b, out) {
+	if !zlib.inflate_zlib(data.b, out) {
 		return reject(f.archive_at + row.at, .Bad_Zlib)
 	}
 	return result(out)

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Browse a SQLite Archive</title>
+<style>
+  :root { color-scheme: light dark; font: 1rem/1.5 system-ui, sans-serif; }
+  body { max-width: 72rem; margin: 1rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.3rem; }
+  form { display: flex; gap: 0.5rem; margin: 0 0 1rem; }
+  input { flex: 1; font: inherit; }
+  sqlar-browser { height: calc(100vh - 12rem); min-height: 20rem; }
+</style>
+<h1>Browse a SQLite Archive</h1>
+<form>
+  <label for="src">Archive</label>
+  <input id="src" name="src" list="archives" placeholder="data/bucket.sqlite3" required>
+  <datalist id="archives"></datalist>
+  <button>Open</button>
+</form>
+<sqlar-browser wasm="build/browse.wasm"></sqlar-browser>
+<script type="module" src="sqlar-browser.js"></script>
+<script type="module">
+  // ?src= picks the archive, and the fragment the object, so a view can
+  // be linked to.
+  const browser = document.querySelector("sqlar-browser");
+  const input = document.querySelector("#src");
+  const key = () => (location.hash ? decodeURIComponent(location.hash.slice(1)) : null);
+  const show = () => {
+    if (key() === null) browser.removeAttribute("key");
+    else browser.setAttribute("key", key());
+  };
+  // serve.mjs lists the archives it serves. A plain static host won't.
+  const names = await fetch("data/index.json").then((r) => (r.ok ? r.json() : []), () => []);
+  document.querySelector("#archives").append(...names.map((n) => new Option(`data/${n}`)));
+  const src = new URLSearchParams(location.search).get("src") ?? (names.length ? `data/${names[0]}` : null);
+  if (src) {
+    input.value = src;
+    show();
+    browser.setAttribute("src", src);
+  }
+  addEventListener("hashchange", show);
+  browser.addEventListener("sqlar-select", (e) => {
+    if (e.detail.key !== key()) history.replaceState(null, "", `#${encodeURIComponent(e.detail.key)}`);
+  });
+</script>
+</html>

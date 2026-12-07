@@ -1,4 +1,4 @@
-package get_object
+package zlib
 
 // A zlib (RFC 1950) and DEFLATE (RFC 1951) decoder, after Mark Adler's
 // puff.c: canonical Huffman codes decoded a bit at a time. It's small and

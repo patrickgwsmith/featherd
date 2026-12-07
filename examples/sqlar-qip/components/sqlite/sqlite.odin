@@ -8,6 +8,10 @@
 // length read from the file is checked before it's used, so a corrupt or
 // hostile file is an error, not a trap, and every loop is bounded by the
 // file's page count.
+//
+// A DB can also be sparse: only some of the file has been loaded, and a
+// bitmap says which blocks. Reading a block that isn't there is Missing,
+// and marks it in a second bitmap of the blocks to load before trying again.
 package sqlite
 
 // Deeper than any real b-tree: a file this size has at most a few levels.
@@ -20,7 +24,11 @@ Error :: enum u32 {
 	Corrupt,
 	No_Archive,  // no sqlar table
 	Too_Large,   // a value didn't fit its buffer
+	Missing,     // a sparse DB: the blocks marked in want aren't loaded yet
 }
+
+// The unit of a sparse DB's bitmaps, whatever the file's page size.
+BLOCK :: 4096
 
 DB :: struct {
 	data:       []u8,
@@ -28,6 +36,26 @@ DB :: struct {
 	usable:     int, // page_size less the reserved bytes at the end of each page
 	page_count: int,
 	err_at:     int, // the file offset the last error applies to
+	// A sparse DB: bit i is byte i/8's bit i%8, for file block i. have is
+	// the blocks that are loaded, and nil means all of them. A read sets
+	// the bits of want for the blocks it found missing.
+	have, want: []u8,
+}
+
+// present reports whether data[from:to] is loaded, marking in want the
+// blocks that aren't.
+present :: proc "contextless" (db: ^DB, from, to: int) -> bool {
+	if db.have == nil {
+		return true
+	}
+	ok := true
+	for blk in from / BLOCK ..= (to - 1) / BLOCK {
+		if db.have[blk / 8] & (1 << uint(blk % 8)) == 0 {
+			db.want[blk / 8] |= 1 << uint(blk % 8)
+			ok = false
+		}
+	}
+	return ok
 }
 
 fail :: proc "contextless" (db: ^DB, at: int, e: Error) -> Error {
@@ -63,11 +91,24 @@ varint :: proc "contextless" (b: []u8, pos, end: int) -> (v: u64, next: int, ok:
 }
 
 open :: proc "contextless" (data: []u8) -> (db: DB, err: Error) {
+	return open_sparse(data, nil, nil)
+}
+
+// open_sparse opens a file of len(data) bytes of which only the blocks in
+// have are loaded. have and want each hold a bit for every block.
+open_sparse :: proc "contextless" (data, have, want: []u8) -> (db: DB, err: Error) {
 	db.data = data
+	db.have, db.want = have, want
 	if len(data) == 0 {
 		return db, fail(&db, 0, .No_Archive) // a new, empty database
 	}
-	if len(data) < 100 || string(data[:16]) != "SQLite format 3\x00" {
+	if len(data) < 100 {
+		return db, fail(&db, 0, .Not_SQLite)
+	}
+	if !present(&db, 0, 100) {
+		return db, fail(&db, 0, .Missing)
+	}
+	if string(data[:16]) != "SQLite format 3\x00" {
 		return db, fail(&db, 0, .Not_SQLite)
 	}
 	ps := be16(data, 16)
@@ -130,6 +171,9 @@ load :: proc "contextless" (db: ^DB, no: u32, at: int) -> (p: Page, err: Error) 
 		return p, fail(db, at, .Corrupt)
 	}
 	p.base = int(no - 1) * db.page_size
+	if !present(db, p.base, p.base + db.page_size) {
+		return p, fail(db, at, .Missing)
+	}
 	p.b = db.data[p.base:p.base + db.page_size]
 	p.hdr = 100 if no == 1 else 0
 	p.kind = p.b[p.hdr]
@@ -219,17 +263,29 @@ cell :: proc "contextless" (db: ^DB, p: ^Page, i: int) -> (c: Cell, err: Error) 
 
 // read copies the start of c's payload, as much as fits in dst, following
 // its overflow chain.
+//
+// In a sparse DB the chain can only be followed as far as it's loaded. A
+// chain is usually a run of consecutive pages, so where it stops, read
+// asks for the pages after the missing one too: 16 of them, or 8 times as
+// many as it has just seen in a row, and no more than the payload needs.
 read :: proc "contextless" (db: ^DB, c: ^Cell, dst: []u8) -> (n: int, err: Error) {
 	want := min(len(dst), c.size)
 	n = copy(dst[:want], c.local)
 	pg := c.overflow
-	hops := 0
+	hops, run := 0, 0
 	for n < want {
 		hops += 1
 		if pg < 1 || u64(pg) > u64(db.page_count) || hops > db.page_count {
 			return n, fail(db, c.at, .Corrupt)
 		}
 		start := int(pg - 1) * db.page_size
+		if !present(db, start, start + db.page_size) {
+			pages := (want - n + db.usable - 5) / (db.usable - 4)
+			pages = min(pages, max(16, 8 * run), db.page_count - int(pg) + 1)
+			present(db, start, start + pages * db.page_size)
+			return n, fail(db, c.at, .Missing)
+		}
+		run = run + 1 if be32(db.data, start) == pg + 1 else 0
 		pg = be32(db.data, start)
 		n += copy(dst[n:want], db.data[start + 4:start + db.usable])
 	}
@@ -356,6 +412,10 @@ Iter :: struct {
 	stack:  [MAX_DEPTH]Frame,
 	sp:     int,
 	visits: int,
+	// In a sparse DB, how many child pages weren't loaded. next skips
+	// them, so one walk asks for every missing page of a level at once,
+	// and the walk is complete only if this is 0 at its end.
+	missing: int,
 }
 
 // On an interior page with n cells, step 2k visits child k (the right-most
@@ -420,7 +480,11 @@ next :: proc "contextless" (it: ^Iter) -> (c: Cell, ok: bool, err: Error) {
 			return c, false, fail(db, at, .Corrupt)
 		}
 		cp: Page
-		if cp, err = load(db, child, at); err != .None {
+		if cp, err = load(db, child, at); err == .Missing {
+			it.missing += 1
+			err = .None
+			continue
+		} else if err != .None {
 			return
 		}
 		if is_index(cp.kind) != it.index {
@@ -595,6 +659,9 @@ find_archive :: proc "contextless" (db: ^DB, scratch: []u8) -> (a: Archive, err:
 	}
 	if err != .None {
 		return
+	}
+	if it.missing > 0 {
+		return a, fail(db, 0, .Missing)
 	}
 	if a.table == 0 {
 		return a, fail(db, 0, .No_Archive)
