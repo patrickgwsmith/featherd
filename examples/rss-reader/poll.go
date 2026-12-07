@@ -50,6 +50,7 @@ type reader struct {
 	log      *log.Logger
 	viewSize int
 	parallel int
+	archive  string // the view's link to browse every post, if any
 }
 
 // feedState is the one object per feed, mut/feeds/{key}, stored as

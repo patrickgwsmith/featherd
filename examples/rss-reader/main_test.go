@@ -381,6 +381,25 @@ func TestCrashBetweenSeenAndItem(t *testing.T) {
 	}
 }
 
+// TestArchiveLink checks that -archive adds a link to the view, and that
+// without it there's none.
+func TestArchiveLink(t *testing.T) {
+	env := newTestEnv(t)
+	env.origins.set("/mr", rss(post("mr-1", "One", "Sun, 25 Oct 2026 18:00:00 +0000")))
+	env.subscribe(t, "/mr")
+	env.poll(t)
+	if page, _ := env.get(t, indexKey); strings.Contains(page, "Browse every post") {
+		t.Fatalf("link without -archive:\n%s", page)
+	}
+	env.r.archive = "archive.html"
+	if err := env.r.rebuildView(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if page, _ := env.get(t, indexKey); !strings.Contains(page, `<a href="archive.html">Browse every post</a>`) {
+		t.Fatalf("no link with -archive:\n%s", page)
+	}
+}
+
 func TestMissingSubscriptions(t *testing.T) {
 	env := newTestEnv(t)
 	if _, err := env.r.poll(context.Background()); err == nil || !strings.Contains(err.Error(), subscriptionsKey) {

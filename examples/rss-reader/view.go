@@ -39,7 +39,7 @@ func (r *reader) rebuildView(ctx context.Context) error {
 	}
 	wg.Wait()
 
-	page := viewPage{Generated: r.now()}
+	page := viewPage{Generated: r.now(), Archive: r.archive}
 	for i, e := range entries {
 		if errs[i] != nil {
 			return fmt.Errorf("%s: %w", keys[i], errs[i])
@@ -56,6 +56,7 @@ func (r *reader) rebuildView(ctx context.Context) error {
 
 type viewPage struct {
 	Generated time.Time
+	Archive   string // a page that browses the whole bucket, if any
 	Posts     []viewPost
 }
 
@@ -128,6 +129,6 @@ footer { color: #888; font-size: 0.8rem; margin-top: 1rem; }
 {{range .Body}}<p>{{.}}</p>
 {{end}}</details></article>
 {{else}}<p>No posts yet.</p>
-{{end}}<footer>Built {{date .Generated}} from const/items/ by rss-reader.</footer>
+{{end}}<footer>Built {{date .Generated}} from const/items/ by rss-reader.{{with .Archive}} <a href="{{.}}">Browse every post</a>.{{end}}</footer>
 </html>
 `))

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Every post</title>
+<!-- Browses rss.sqlite3, a snapshot of the whole rss bucket that
+     ../deploy.sh copies beside this page after each run. <sqlar-browser>
+     reads it with range requests, so only the pages it needs are fetched.
+     The fragment names the open object, so a post can be linked to. -->
+<style>
+  :root { color-scheme: light dark; font: 1rem/1.5 system-ui, sans-serif; }
+  body { max-width: 72rem; margin: 1rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.3rem; margin: 0 0 0.25rem; }
+  p { margin: 0 0 1rem; color: #888; font-size: 0.9rem; }
+  a { color: #0645ad; text-decoration: none; }
+  @media (prefers-color-scheme: dark) { a { color: #8ab4f8; } }
+  sqlar-browser { height: calc(100vh - 9rem); min-height: 20rem; }
+</style>
+<h1>Every post</h1>
+<p>
+  Every object in the rss bucket: posts under <code>const/items/</code>, newest first,
+  feed states under <code>mut/feeds/</code>, and <code>config/subscriptions.opml</code>.
+  <a href="./">Latest posts</a>
+</p>
+<sqlar-browser src="rss.sqlite3"></sqlar-browser>
+<script type="module" src="sqlar-browser.js"></script>
+<script type="module">
+  const browser = document.querySelector("sqlar-browser");
+  const key = () => (location.hash ? decodeURIComponent(location.hash.slice(1)) : null);
+  const show = () => {
+    if (key() === null) browser.removeAttribute("key");
+    else browser.setAttribute("key", key());
+  };
+  show();
+  addEventListener("hashchange", show);
+  browser.addEventListener("sqlar-select", (e) => {
+    if (e.detail.key !== key()) history.replaceState(null, "", `#${encodeURIComponent(e.detail.key)}`);
+  });
+</script>
+</html>

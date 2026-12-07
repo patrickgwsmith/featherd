@@ -13,6 +13,12 @@
 #   seed      KEY=FILE pairs, each uploaded only while KEY is missing
 #   config    KEY=FILE pairs, each uploaded whenever KEY differs from FILE
 #   publish   KEY=PATH pairs, each copied to $WWW/<example>/PATH after a run
+#   archive   optional: PATH for a snapshot of the whole bucket, copied to
+#             $WWW/<example>/PATH after each run. The bucket is a SQLite
+#             Archive, so a page can browse it with <sqlar-browser>. All of
+#             it becomes public.
+#   static    PATH=FILE pairs, each FILE in the repo copied to
+#             $WWW/<example>/PATH on deploy
 #   interval  optional: time between its runs, overriding EVERY
 #   check()   optional: stop with die if the server can't run it
 #   build()   optional: build it, writing any one binary to $bin
@@ -91,6 +97,7 @@ main() {
 	local pkgs=()
 	command -v caddy >/dev/null || pkgs+=(caddy)
 	command -v gcc >/dev/null || pkgs+=(gcc)
+	command -v sqlite3 >/dev/null || pkgs+=(sqlite3) # for archive snapshots
 	dpkg -s libsqlite3-dev >/dev/null 2>&1 || pkgs+=(libsqlite3-dev)
 	if ((${#pkgs[@]})); then
 		log "installing ${pkgs[*]}"
@@ -117,6 +124,22 @@ main() {
 		fi
 	done
 	sudo install -d -o "$user" -g "$group" -m 755 "$WWW"
+
+	# Each example's static files, rewritten only if they changed.
+	for name; do
+		(
+			load "$name"
+			local s path
+			for s in "${static[@]}"; do
+				path=$WWW/$name/${s%%=*}
+				cmp -s "${s#*=}" "$path" && continue
+				mkdir -p "${path%/*}"
+				cp "${s#*=}" "${path%/*}/.${path##*/}" || die "couldn't copy ${s#*=}"
+				mv "${path%/*}/.${path##*/}" "$path"
+				log "copied examples/$name/${s#*=} to $path"
+			done
+		) </dev/null
+	done
 
 	# The key pair, made once. featherd reads FEATHERD_*, the examples and
 	# fcurl AWS_*. Under AUTH=none it's left alone and not loaded, since
@@ -171,7 +194,7 @@ main() {
 	put /usr/local/lib/featherd/run-example < <(
 		echo '#!/usr/bin/env bash'
 		echo '# Written by examples/deploy.sh.'
-		declare -f run_example load fcurl log die
+		declare -f run_example snapshot load fcurl log die
 		echo 'run_example "$@"'
 	) || true
 	put /etc/systemd/system/featherd-example@.service <<-EOF || true
@@ -183,7 +206,7 @@ main() {
 		[Service]
 		Type=oneshot
 		User=$user
-		Environment="PATH=$PATH" SRC=$SRC WWW=$WWW FEATHERD=$FEATHERD
+		Environment="PATH=$PATH" SRC=$SRC DATA=$DATA WWW=$WWW FEATHERD=$FEATHERD
 		$env_file
 		ExecStart=/bin/bash /usr/local/lib/featherd/run-example %i
 	EOF
@@ -296,12 +319,36 @@ run_example() {
 		fcurl -fsS -o "${path%/*}/.${path##*/}" "$FEATHERD/$bucket/$key"
 		mv "${path%/*}/.${path##*/}" "$path"
 	done
+	if [[ -n $archive ]]; then
+		snapshot "$DATA/$bucket.sqlite3" "$WWW/$name/$archive"
+	fi
+}
+
+# snapshot DB OUT: copy the SQLite database DB to OUT, consistently even
+# while featherd writes to it. VACUUM INTO also drops free pages, so the
+# copy is as small as it can be. The copy is renamed into place, so a
+# browser reading OUT by range requests never sees half of one, and a new
+# copy has a new Last-Modified, so a reader that has the old one open
+# notices and starts again. An unchanged bucket isn't copied again.
+snapshot() {
+	local db=$1 out=$2
+	local tmp=${out%/*}/.${out##*/}
+	[[ -e $out && ! $db -nt $out ]] && return
+	mkdir -p "${out%/*}"
+	rm -f "$tmp" "$tmp.at"
+	# The copy takes the database's time from before it began, so a write
+	# during it still leaves the database newer and is copied next time.
+	touch -r "$db" "$tmp.at"
+	sqlite3 -readonly "$db" "VACUUM INTO '$tmp'" || die "couldn't snapshot $db"
+	touch -r "$tmp.at" "$tmp"
+	rm -f "$tmp.at"
+	mv "$tmp" "$out"
 }
 
 # load NAME: change to examples/NAME and read its deploy.conf.
 load() {
 	cd "$SRC/examples/$1"
-	bucket=$1 bin=$SRC/bin/$1 seed=() config=() publish=() interval=
+	bucket=$1 bin=$SRC/bin/$1 seed=() config=() publish=() static=() archive= interval=
 	unset -f check build run
 	. ./deploy.conf
 	declare -F run >/dev/null || die "examples/$1/deploy.conf defines no run"

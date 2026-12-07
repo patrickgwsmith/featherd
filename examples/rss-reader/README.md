@@ -13,6 +13,21 @@ Put a GET-only proxy for `view/` in front, or copy the page to a static host.
 [`../deploy.sh`](../deploy.sh) does the second on a Linux server:
 `ssh <host> bash -s -- rss-reader < examples/deploy.sh`.
 
+## Every post
+
+The deployed site also has `archive.html`, which browses every object in
+the bucket. After each run, `deploy.sh` copies a snapshot of the bucket
+(`VACUUM INTO`, only if the bucket changed) to `rss.sqlite3` beside the
+page. The bucket is a SQLite Archive, so `<sqlar-browser>` from
+[`../sqlar-qip`](../sqlar-qip) reads it with HTTP range requests, fetching
+only the pages it needs: about 300 KiB in two requests to list a 2.6 MiB
+bucket and open a post. The fragment names the open object, so
+`archive.html#const%2Fitems%2F…` links to one post. `-archive archive.html`
+adds the link to the page's footer.
+
+This makes the whole bucket public, feed states included, which is fine
+here since `subscriptions.opml` is in the repo anyway.
+
 ## Layout
 
 Each prefix has its own write rule:

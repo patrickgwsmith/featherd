@@ -35,8 +35,9 @@ func run(args []string, getenv func(string) string) error {
 	interval := fs.Duration("interval", 15*time.Minute, "time between polls")
 	viewSize := fs.Int("view", 25, "number of posts in view/index.html")
 	parallel := fs.Int("parallel", 4, "feeds fetched at once")
+	archive := fs.String("archive", "", "if set, the view links to this URL to browse every post")
 	fs.Usage = func() {
-		fmt.Fprintf(fs.Output(), `usage: rss-reader [-once] [-interval 15m] [-view 25] [-parallel 4]
+		fmt.Fprintf(fs.Output(), `usage: rss-reader [-once] [-interval 15m] [-view 25] [-parallel 4] [-archive URL]
 
 Environment:
   FEATHERD               featherd's URL (default http://127.0.0.1:8333)
@@ -58,6 +59,7 @@ Environment:
 	if err != nil {
 		return err
 	}
+	r.archive = *archive
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
