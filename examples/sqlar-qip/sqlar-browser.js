@@ -252,32 +252,163 @@ const TEXT = 512 << 10;
 const IMAGES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", avif: "image/avif", svg: "image/svg+xml", ico: "image/x-icon" };
 
 const CSS = `
-:host { display: block; color-scheme: light dark; font: 0.9rem/1.4 system-ui, sans-serif; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius: 6px; overflow: hidden; height: 32rem; }
-.frame { display: grid; grid-template: auto 1fr auto / minmax(12rem, 22rem) 1fr; height: 100%; }
-header, footer { grid-column: 1 / -1; padding: 0.4rem 0.6rem; background: color-mix(in srgb, currentColor 6%, transparent); }
-header { display: flex; gap: 0.6rem; align-items: center; }
-header input { flex: 1; min-width: 0; font: inherit; padding: 0.2rem 0.4rem; }
-footer { font-size: 0.8rem; opacity: 0.8; font-variant-numeric: tabular-nums; }
-nav { overflow: auto; border-right: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
-ul { list-style: none; margin: 0; padding: 0; }
-li button { display: flex; gap: 0.5rem; width: 100%; padding: 0.15rem 0.6rem; border: 0; background: none; color: inherit; font: 0.8rem/1.5 ui-monospace, monospace; text-align: left; cursor: pointer; }
-li button:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
-li button[aria-current] { background: color-mix(in srgb, Highlight 35%, transparent); }
+:host {
+  display: block;
+  color-scheme: light dark;
+  font: 0.875rem/1.5 system-ui, -apple-system, sans-serif;
+  --_bg: var(--sqlar-bg, light-dark(#ffffff, #15171c));
+  --_chrome: var(--sqlar-chrome, light-dark(#f8f9fa, #1a1d24));
+  --_sidebar: var(--sqlar-sidebar, light-dark(#fbfcfd, #12141a));
+  --_input: var(--sqlar-input, light-dark(#ffffff, #101217));
+  --_fg: var(--sqlar-fg, light-dark(#18181b, #eceef2));
+  --_muted: var(--sqlar-muted, light-dark(#646974, #8f96a3));
+  --_border: var(--sqlar-border, light-dark(#dcdfe6, #2a2f3a));
+  --_divider: var(--sqlar-divider, light-dark(#eaecf0, #232732));
+  --_hover: var(--sqlar-hover, light-dark(#f1f3f6, #1e222c));
+  --_active-bg: var(--sqlar-active-bg, light-dark(#edf2ff, #1c2a45));
+  --_active-fg: var(--sqlar-active-fg, light-dark(#1d4ed8, #93c5fd));
+  --_accent: var(--sqlar-accent, light-dark(#2563eb, #60a5fa));
+  --_mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  border: 1px solid var(--_border);
+  border-radius: 10px;
+  background: var(--_bg);
+  color: var(--_fg);
+  box-shadow:
+    0 1px 3px light-dark(rgba(16, 24, 40, 0.06), rgba(0, 0, 0, 0.35)),
+    0 1px 2px light-dark(rgba(16, 24, 40, 0.04), rgba(0, 0, 0, 0.2));
+  overflow: hidden;
+  height: 32rem;
+}
+*, *::before, *::after { box-sizing: border-box; }
+.frame { display: grid; grid-template: auto 1fr auto / minmax(14rem, 23rem) minmax(0, 1fr); height: 100%; }
+header {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.55rem 0.75rem;
+  background: var(--_chrome);
+  border-bottom: 1px solid var(--_divider);
+}
+.search { position: relative; flex: 1; display: flex; align-items: center; min-width: 0; }
+.search svg { position: absolute; left: 0.65rem; width: 0.9rem; height: 0.9rem; color: var(--_muted); pointer-events: none; }
+header input {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--_fg);
+  background: var(--_input);
+  border: 1px solid var(--_border);
+  border-radius: 7px;
+  padding: 0.36rem 0.65rem 0.36rem 2rem;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+header input::placeholder { color: var(--_muted); opacity: 0.85; }
+header input:focus { border-color: var(--_accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--_accent) 18%, transparent); }
+.count { font-size: 0.775rem; color: var(--_muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.count:empty { display: none; }
+footer {
+  grid-column: 1 / -1;
+  padding: 0.45rem 0.85rem;
+  background: var(--_chrome);
+  border-top: 1px solid var(--_divider);
+  color: var(--_muted);
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+}
+nav { overflow: auto; min-width: 0; background: var(--_sidebar); border-right: 1px solid var(--_divider); scrollbar-width: thin; }
+ul { list-style: none; margin: 0; padding: 0.35rem; }
+li + li { margin-top: 1px; }
+li button {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.34rem 0.6rem;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: 0.78rem/1.45 var(--_mono);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.1s ease;
+}
+li button:hover { background: var(--_hover); }
+li button:focus-visible { outline: 2px solid var(--_accent); outline-offset: -2px; }
+li button[aria-current] { background: var(--_active-bg); color: var(--_active-fg); font-weight: 500; }
 li .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-li .size { opacity: 0.6; white-space: nowrap; }
-.note { padding: 0.4rem 0.6rem; opacity: 0.7; font-size: 0.8rem; margin: 0; }
-article { overflow: auto; padding: 0.6rem 0.8rem; min-width: 0; }
-h2 { font: 600 0.95rem/1.3 ui-monospace, monospace; margin: 0 0 0.2rem; overflow-wrap: anywhere; }
-.meta { margin: 0 0 0.6rem; opacity: 0.75; }
-.meta a, .meta button { margin-left: 0.5rem; font: inherit; }
-pre { margin: 0; font: 0.8rem/1.45 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
-img { max-width: 100%; height: auto; }
-.error { color: light-dark(#a40000, #ff8a80); }
-@media (max-width: 40rem) {
-  .frame { grid-template: auto minmax(8rem, 35%) 1fr auto / 1fr; }
-  nav { border-right: 0; border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
+li .size { color: var(--_muted); font-size: 0.72rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+li button[aria-current] .size { color: inherit; opacity: 0.75; }
+.note { padding: 0.6rem 0.75rem; color: var(--_muted); font-size: 0.8rem; margin: 0; }
+article { display: flex; flex-direction: column; overflow: hidden; min-width: 0; background: var(--_bg); }
+.empty { margin: auto; padding: 2rem; color: var(--_muted); font-size: 0.85rem; text-align: center; }
+.head { padding: 0.85rem 1.25rem 0.75rem; border-bottom: 1px solid var(--_divider); }
+h2 { font: 600 0.9rem/1.4 var(--_mono); margin: 0 0 0.3rem; overflow-wrap: anywhere; letter-spacing: -0.01em; }
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--_muted);
+  font-variant-numeric: tabular-nums;
+}
+.action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.22rem 0.65rem;
+  border: 1px solid var(--_border);
+  border-radius: 6px;
+  background: var(--_chrome);
+  color: var(--_fg);
+  font: 500 0.78rem/1.4 system-ui, -apple-system, sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.meta .action { margin-left: auto; }
+.action:hover { background: var(--_hover); border-color: color-mix(in srgb, var(--_fg) 22%, transparent); }
+.action:focus-visible { outline: 2px solid var(--_accent); outline-offset: 1px; }
+.body { flex: 1; overflow: auto; padding: 1rem 1.25rem; min-width: 0; scrollbar-width: thin; }
+.body .note { padding: 0.75rem 0 0; }
+.body .note:first-child { padding-top: 0; }
+pre { margin: 0; font: 0.8rem/1.6 var(--_mono); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; }
+img { max-width: 100%; height: auto; display: block; border-radius: 6px; border: 1px solid var(--_divider); }
+.error { color: light-dark(#b91c1c, #fca5a5); }
+@media (max-width: 44rem) {
+  .frame { grid-template: auto minmax(9rem, 36%) minmax(0, 1fr) auto / minmax(0, 1fr); }
+  nav { border-right: 0; border-bottom: 1px solid var(--_divider); }
+  .head { padding: 0.7rem 0.9rem 0.65rem; }
+  .body { padding: 0.85rem 0.9rem; }
 }
 `;
+
+function searchIcon() {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.6");
+  svg.setAttribute("aria-hidden", "true");
+  const circle = document.createElementNS(ns, "circle");
+  circle.setAttribute("cx", "7");
+  circle.setAttribute("cy", "7");
+  circle.setAttribute("r", "4.5");
+  const line = document.createElementNS(ns, "line");
+  line.setAttribute("x1", "10.5");
+  line.setAttribute("y1", "10.5");
+  line.setAttribute("x2", "14");
+  line.setAttribute("y2", "14");
+  line.setAttribute("stroke-linecap", "round");
+  svg.append(circle, line);
+  return svg;
+}
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -330,6 +461,7 @@ class SqlarBrowser extends (globalThis.HTMLElement ?? Object) {
   #urls = [];
   #retried = false;
   #filter;
+  #count;
   #list;
   #detail;
   #status;
@@ -337,11 +469,13 @@ class SqlarBrowser extends (globalThis.HTMLElement ?? Object) {
   constructor() {
     super();
     const root = this.attachShadow({ mode: "open" });
-    this.#filter = el("input", { type: "search", placeholder: "Filter keys", ariaLabel: "Filter keys" });
+    this.#filter = el("input", { type: "search", placeholder: "Filter keys…", ariaLabel: "Filter keys" });
+    this.#count = el("span", { className: "count" });
     this.#list = el("nav", { ariaLabel: "Objects" });
     this.#detail = el("article");
     this.#status = el("footer", { role: "status" });
-    root.append(el("style", {}, CSS), el("div", { className: "frame" }, el("header", {}, this.#filter), this.#list, this.#detail, this.#status));
+    const search = el("div", { className: "search" }, searchIcon(), this.#filter);
+    root.append(el("style", {}, CSS), el("div", { className: "frame" }, el("header", {}, search, this.#count), this.#list, this.#detail, this.#status));
     this.#filter.addEventListener("input", () => this.#renderList());
     this.#list.addEventListener("click", (e) => {
       const button = e.target.closest("button[data-i]");
@@ -384,6 +518,7 @@ class SqlarBrowser extends (globalThis.HTMLElement ?? Object) {
     this.#selected = null;
     this.#list.replaceChildren();
     this.#detail.replaceChildren();
+    this.#count.textContent = "";
     const src = this.getAttribute("src");
     if (!src) {
       this.#status.textContent = "No archive: set the src attribute.";
@@ -409,6 +544,7 @@ class SqlarBrowser extends (globalThis.HTMLElement ?? Object) {
       this.#renderList();
       this.#renderStatus();
       if (this.hasAttribute("key")) this.#selectKey(this.getAttribute("key"));
+      else if (entries.length) this.#detail.replaceChildren(el("p", { className: "empty" }, "Select a key to inspect its contents."));
     } catch (err) {
       this.#failed(err, load.signal, this.#list);
     }
@@ -447,6 +583,7 @@ class SqlarBrowser extends (globalThis.HTMLElement ?? Object) {
       if (e === this.#selected) button.setAttribute("aria-current", "true");
       ul.append(el("li", {}, button));
     });
+    this.#count.textContent = q ? `${matches.toLocaleString()} of ${this.#entries.length.toLocaleString()}` : "";
     this.#list.replaceChildren(ul);
     if (matches > ROWS) {
       this.#list.append(el("p", { className: "note" }, `Showing ${ROWS.toLocaleString()} of ${matches.toLocaleString()}. Filter to narrow.`));
@@ -459,7 +596,7 @@ class SqlarBrowser extends (globalThis.HTMLElement ?? Object) {
     if (name === null || !this.#archive) return;
     const entry = this.#entries.find((e) => e.name === name);
     if (entry) this.#select(entry);
-    else this.#detail.replaceChildren(el("h2", {}, name), el("p", { className: "error" }, MESSAGE.No_Such_Key));
+    else this.#detail.replaceChildren(el("div", { className: "head" }, el("h2", {}, name)), el("div", { className: "body" }, el("p", { className: "note error" }, MESSAGE.No_Such_Key)));
   }
 
   #revoke() {
@@ -479,8 +616,8 @@ class SqlarBrowser extends (globalThis.HTMLElement ?? Object) {
     this.dispatchEvent(new CustomEvent("sqlar-select", { detail: { key: entry.name }, bubbles: true }));
 
     const meta = el("p", { className: "meta" }, "Loading…");
-    const body = el("div");
-    this.#detail.replaceChildren(el("h2", {}, entry.name), meta, body);
+    const body = el("div", { className: "body" });
+    this.#detail.replaceChildren(el("div", { className: "head" }, el("h2", {}, entry.name), meta), body);
     this.#revoke();
     try {
       const stat = await this.#archive.stat(entry.key, { signal: show.signal });
@@ -500,7 +637,7 @@ class SqlarBrowser extends (globalThis.HTMLElement ?? Object) {
       if (stat.stored <= AUTOLOAD) {
         await read();
       } else {
-        const button = el("button", { type: "button" }, `Load ${formatBytes(stat.stored)}`);
+        const button = el("button", { type: "button", className: "action" }, `Load ${formatBytes(stat.stored)}`);
         button.addEventListener("click", () => read().catch((err) => this.#failed(err, show.signal, body)));
         body.replaceChildren(button);
       }
@@ -518,7 +655,7 @@ class SqlarBrowser extends (globalThis.HTMLElement ?? Object) {
       this.#urls.push(url);
       return url;
     };
-    meta.append(el("a", { href: blob("application/octet-stream"), download: base }, "Download"));
+    meta.append(el("a", { className: "action", href: blob("application/octet-stream"), download: base }, "Download"));
     if (IMAGES[ext]) {
       // An <img> doesn't run an SVG's scripts.
       body.replaceChildren(el("img", { src: blob(IMAGES[ext]), alt: entry.name }));
