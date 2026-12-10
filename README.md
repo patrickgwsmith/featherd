@@ -300,9 +300,19 @@ table is left alone.
   git's `info/refs` and `cves/deltaLog.json`.
 - [`examples/fonts`](examples/fonts): store official font releases (e.g.
   Inter) and look files up by version or by SHA-256 digest.
+- [`examples/hydrosphere`](examples/hydrosphere): like atmosphere, for
+  water: global and Sydney sea level, sea surface temperature, ocean heat,
+  the ocean's pH, Arctic and Antarctic sea ice and the Mississippi's flow,
+  each file stored only when it changes, ignoring lines such as a
+  retrieval time that change on every request.
 - [`examples/oauth-client`](examples/oauth-client): sign in with GitHub,
   keeping each sign-in's single-use OAuth state and PKCE verifier, and the
   link from each GitHub user to a local user, under `oauth-client/`.
+- [`examples/earth`](examples/earth): one page for atmosphere's and
+  hydrosphere's charts, the UN's population projections, and charts
+  pairing them, such as the ocean's pH against CO₂ in the air. It reads
+  the other two examples' files from their buckets with featherd's ETags,
+  so an unchanged file is a 304 and nothing is fetched twice.
 - [`examples/rss-reader`](examples/rss-reader): poll RSS and Atom feeds,
   store each post once under `const/` with `If-None-Match: *`, keep each
   feed's state under `mut/` with `If-Match`, and write the newest posts to
